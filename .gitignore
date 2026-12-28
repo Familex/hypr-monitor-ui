@@ -1,0 +1,15 @@
+# whitelist gitignore
+*
+!/.gitignore
+
+# Docs
+!/README.md
+
+# Code
+!/hypr-monitor-ui.html
+
+# Bundler for offline-binary
+!/bundle.mjs
+!/release-launcher.bash.in
+!/package.json
+!/package-lock.json

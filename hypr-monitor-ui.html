@@ -1,0 +1,2002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Alpine.js + interact.js visual editor for Hyprland monitors and workspace rules.">
+  <!-- Alpine.js 3.17.6 + interact.js 1.10.29 from jsDelivr (network required). -->
+  <!-- Offline builds: npm run bundle → hypr-monitor-ui.bundled.html + hypr-monitor-ui.bash -->
+  <title>Hyprland Layout — Alpine + interact.js</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090b0c'/%3E%3Crect x='5' y='7' width='14' height='10' rx='2' fill='none' stroke='%2358e1ff' stroke-width='2'/%3E%3Crect x='15' y='14' width='12' height='9' rx='2' fill='none' stroke='%2300a2f8' stroke-width='2'/%3E%3C/svg%3E">
+  <style>
+:root {
+      color-scheme: dark;
+      --bg: #090b0c;
+      --panel: rgba(13, 19, 26, 0.94);
+      --panel-solid: #0d131a;
+      --line: rgba(96, 165, 250, 0.2);
+      --line-strong: rgba(88, 225, 255, 0.38);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --faint: #64748b;
+      --primary: #58e1ff;
+      --primary-strong: #67e8f9;
+      --danger: #fb7185;
+      --warning: #fbbf24;
+      --font: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    [x-cloak], [hidden] { display: none !important; }
+    html { color-scheme: dark; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      height: 100vh;
+      overflow: hidden;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      background:
+        radial-gradient(1000px 560px at 50% -18%, rgba(0, 230, 207, 0.18), transparent 62%),
+        radial-gradient(760px 500px at 100% 0%, rgba(0, 129, 198, 0.12), transparent 58%),
+        var(--bg);
+    }
+    button, input, select, textarea { font: inherit; }
+    button { color: inherit; }
+    ::selection { background: #0891b2; color: #fff; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    * { scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 24px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    .app { height: 100vh; display: flex; flex-direction: column; min-width: 0; }
+    .layout {
+      flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px;
+      gap: 16px; padding: 16px 20px 20px;
+    }
+    .card {
+      border: 1px solid var(--line); border-radius: 24px;
+      background:
+        radial-gradient(120% 120% at 100% 0, rgba(21, 37, 84, 0.68), rgba(10, 12, 16, 0.08) 56%),
+        var(--panel);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+    }
+    .stage-card { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .card-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px 10px; }
+    .card-tools { display: flex; align-items: center; justify-content: flex-end; gap: 3px; flex-wrap: wrap; flex: none; }
+
+    /* buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px;
+      padding: 0 15px; border: 1px solid rgba(96, 165, 250, 0.34); border-radius: 999px;
+      background: rgba(9, 11, 12, 0.45); color: var(--text);
+      font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+    .btn:hover { border-color: var(--primary); background: rgba(88, 225, 255, 0.1); box-shadow: 0 0 22px rgba(88, 225, 255, 0.12); }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.38; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn.primary {
+      color: #031116; border-color: transparent; background: var(--primary-strong);
+      box-shadow: 0 0 24px rgba(88, 225, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+    .btn.primary:hover { border-color: transparent; background: #a5f3fc; color: #031116; }
+    .btn.small { height: 30px; padding: 0 11px; border-radius: 999px; font-size: 11.5px; }
+    .btn.subtle { color: var(--muted); background: transparent; border-color: transparent; }
+    .btn.subtle:hover { color: var(--text); border-color: var(--line); background: rgba(88, 225, 255, 0.07); }
+    .btn.danger { color: #ffb3bf; border-color: rgba(251, 113, 133, 0.3); background: rgba(251, 113, 133, 0.07); }
+    .btn.danger:hover:not(:disabled) { color: #ffe4e8; border-color: rgba(251, 113, 133, 0.56); background: rgba(251, 113, 133, 0.14); box-shadow: 0 0 22px rgba(251, 113, 133, 0.12); }
+    .tool {
+      display: inline-flex; align-items: center; height: 30px; padding: 0 10px;
+      border: 1px solid transparent; border-radius: 999px; background: transparent;
+      color: var(--muted); font-size: 11.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
+    }
+    .tool:hover { background: rgba(88, 225, 255, 0.08); border-color: rgba(88, 225, 255, 0.22); color: var(--text); }
+    .divider { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
+    .switch { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 4px; color: var(--muted); font-size: 11.5px; font-weight: 550; cursor: pointer; user-select: none; }
+    .switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .switch-track { width: 29px; height: 17px; border: 1px solid var(--line); border-radius: 999px; background: #182330; position: relative; flex: none; transition: background 0.15s, border-color 0.15s; }
+    .switch-thumb { position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: #7c8ea3; transition: transform 0.15s, background 0.15s; }
+    .switch input:checked + .switch-track { background: rgba(88, 225, 255, 0.16); border-color: rgba(88, 225, 255, 0.55); }
+    .switch input:checked + .switch-track .switch-thumb { transform: translateX(12px); background: var(--primary-strong); }
+    .switch input:focus-visible + .switch-track { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    .import-button { border-color: rgba(88, 225, 255, 0.4); background: rgba(9, 11, 12, 0.55); backdrop-filter: blur(12px); }
+    .import-button:hover { background: rgba(88, 225, 255, 0.13); box-shadow: 0 0 28px rgba(88, 225, 255, 0.16); }
+    .import-icon { width: 15px; height: 15px; flex: none; color: var(--primary); }
+
+    /* stage */
+    .stage {
+      position: relative; flex: 1; min-height: 0; margin: 0 12px 12px; overflow: hidden;
+      border: 1px solid rgba(88, 225, 255, 0.12); border-radius: 16px;
+      background-color: #070b0f;
+      background-image:
+        linear-gradient(rgba(88, 225, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(88, 225, 255, 0.04) 1px, transparent 1px),
+        radial-gradient(760px 360px at 50% 0%, rgba(0, 230, 207, 0.08), transparent 70%);
+      background-size: 44px 44px, 44px 44px, auto;
+      box-shadow: inset 0 1px 30px rgba(0, 0, 0, 0.4);
+      touch-action: none; user-select: none; outline: none;
+    }
+    .stage:focus-visible { box-shadow: inset 0 0 0 2px rgba(88, 225, 255, 0.45); }
+    .stage-warning {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 4;
+      display: flex; align-items: center; gap: 6px; max-width: calc(100% - 24px); padding: 5px 11px;
+      border: 1px solid rgba(251, 113, 133, 0.34); border-radius: 999px;
+      background: rgba(45, 19, 24, 0.88); color: #fecdd3; font-size: 11px; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; backdrop-filter: blur(10px);
+    }
+    .stage-warning::before { content: "⚠"; font-size: 12px; line-height: 1; }
+    .stage-status {
+      position: absolute; left: 12px; bottom: 10px; z-index: 4; max-width: calc(100% - 24px);
+      padding: 5px 9px; border: 1px solid rgba(88, 225, 255, 0.12); border-radius: 8px;
+      background: rgba(9, 11, 12, 0.74); color: #9fb0c2; font-family: var(--mono); font-size: 10.5px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; backdrop-filter: blur(10px);
+    }
+    .guide { position: absolute; z-index: 0; pointer-events: none; }
+    .guide.x { top: 0; bottom: 0; border-left: 1px dashed rgba(220, 237, 248, 0.5); }
+    .guide.y { left: 0; right: 0; border-top: 1px dashed rgba(220, 237, 248, 0.5); }
+    .stage-empty {
+      position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 8px; padding: 28px; text-align: center;
+      background: radial-gradient(440px 240px at 50% 42%, rgba(0, 230, 207, 0.07), transparent 70%);
+    }
+    .empty-mark {
+      display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 4px;
+      border: 1px solid rgba(88, 225, 255, 0.3); border-radius: 16px;
+      background: rgba(88, 225, 255, 0.07); color: var(--primary);
+      box-shadow: 0 0 36px rgba(88, 225, 255, 0.1);
+    }
+    .empty-mark svg { width: 27px; height: 27px; }
+    .stage-empty h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    .stage-empty p { margin: 0; max-width: 450px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .empty-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+
+    /* monitor cards */
+    .monitor {
+      position: absolute; z-index: 1; display: flex; align-items: center; justify-content: center;
+      min-width: 0; overflow: hidden; padding: 16px;
+      color: var(--text); border: 1px solid rgba(96, 165, 250, 0.24); border-radius: 16px;
+      background:
+        radial-gradient(90% 105% at 50% 40%, color-mix(in srgb, var(--c) 16%, transparent), transparent 62%),
+        #0a1118;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3);
+      touch-action: none; user-select: none; cursor: grab !important;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .monitor:hover { border-color: rgba(88, 225, 255, 0.56); }
+    .monitor.is-selected {
+      z-index: 2; border-color: var(--c);
+      box-shadow: 0 0 0 1px var(--c), 0 0 32px color-mix(in srgb, var(--c) 28%, transparent);
+    }
+    .monitor.is-overlap { border-color: var(--danger) !important; border-style: dashed; }
+    .monitor.is-dragging { z-index: 3; cursor: grabbing !important; }
+    .monitor-workspaces {
+      position: absolute; top: 10px; right: 12px; display: flex; justify-content: flex-end; flex-wrap: wrap;
+      gap: 4px; max-width: calc(100% - 24px); pointer-events: none;
+    }
+    .mini-ws {
+      flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 20px; padding: 3px 4px;
+      border: 1px solid color-mix(in srgb, var(--c) 42%, transparent); border-radius: 5px;
+      background: color-mix(in srgb, var(--c) 14%, transparent); color: #e2e8f0;
+      font: 650 10px/1 var(--mono); letter-spacing: -0.02em;
+    }
+    .mini-ws.is-default { border-color: transparent; background: var(--c); color: #061713; }
+    .mini-ws.more { border-color: rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.055); color: #94a3b8; font-weight: 550; }
+    .monitor-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-width: 0; max-width: 100%; text-align: center; }
+    .monitor-icon {
+      display: block; width: 64px; height: 64px; flex: none; object-fit: contain;
+      transform-origin: center; pointer-events: none; user-select: none; -webkit-user-drag: none;
+      filter: brightness(0) invert(1) drop-shadow(0 0 12px color-mix(in srgb, var(--c) 55%, transparent));
+      transition: filter 0.15s ease, transform 0.2s ease;
+    }
+    .monitor:hover .monitor-icon {
+      filter: brightness(0) invert(1) drop-shadow(0 0 18px color-mix(in srgb, var(--c) 78%, transparent));
+    }
+    .monitor-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 650; letter-spacing: 0.005em; line-height: 1.25; }
+    .monitor.is-compact { padding: 12px; }
+    .monitor.is-compact .monitor-icon { width: 44px; height: 44px; }
+    .monitor.is-compact .monitor-name { font-size: 12px; }
+    .monitor.is-compact .monitor-workspaces { display: none; }
+    .monitor.is-tiny { padding: 8px; }
+    .monitor.is-tiny .monitor-icon { width: 28px; height: 28px; }
+    .monitor.is-tiny .monitor-name, .monitor.is-tiny .monitor-workspaces { display: none; }
+
+    /* sidebar */
+    .sidebar { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .tabs {
+      flex: none; display: flex; gap: 4px; margin: 12px 12px 0; padding: 4px;
+      border: 1px solid rgba(88, 225, 255, 0.16); border-radius: 999px; background: rgba(9, 11, 12, 0.55);
+      backdrop-filter: blur(12px);
+    }
+    .tab {
+      flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px;
+      border: 0; border-radius: 999px; background: transparent; color: var(--muted);
+      font-size: 12px; font-weight: 600; cursor: pointer; transition: color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.is-active { color: #031116; background: var(--primary-strong); box-shadow: 0 0 22px rgba(88, 225, 255, 0.18); }
+    .sidebar-body { flex: 1; min-height: 0; overflow: hidden; }
+    .sidebar-pane { height: 100%; min-height: 0; }
+    .monitor-pane { overflow-y: auto; overflow-x: hidden; }
+    .workspace-pane { display: flex; flex-direction: column; overflow: hidden; }
+    .sidebar-footer {
+      flex: none; display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line);
+      background: rgba(9, 11, 12, 0.58); backdrop-filter: blur(12px);
+    }
+    .sidebar-footer .btn { flex: 1; min-width: 0; }
+    .pane-empty { padding: 26px 22px; color: var(--muted); font-size: 11.5px; line-height: 1.55; }
+    .pane-empty p { margin: 0; }
+    .pane-empty-title { margin-bottom: 6px !important; color: var(--text); font-size: 14px; font-weight: 650; }
+
+    /* inspector */
+    .inspector-head { padding: 16px 18px 13px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 255, 255, 0.018), transparent); }
+    .inspector-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .big-swatch { width: 12px; height: 12px; flex: none; border-radius: 4px; background: var(--c); box-shadow: 0 0 16px color-mix(in srgb, var(--c) 48%, transparent); }
+    .inspector-title h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px; font-weight: 700; line-height: 1.2; }
+    .inspector-sub { margin-top: 7px; color: var(--faint); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+    .form-section { display: flex; flex-direction: column; gap: 11px; padding: 14px 18px 2px; }
+    .form-section + .form-section { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--muted); font-size: 11px; font-weight: 550; }
+    .field-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 11px; }
+    .input {
+      width: 100%; height: 36px; padding: 0 10px; border: 1px solid rgba(96, 165, 250, 0.2); border-radius: 9px; outline: none;
+      background-color: #0b1118; color: var(--text); font: 12px/1.2 var(--mono);
+      transition: border-color 0.14s, box-shadow 0.14s, background-color 0.14s;
+    }
+    .input:hover { border-color: rgba(88, 225, 255, 0.45); }
+    .input:focus { border-color: var(--primary); background-color: #0c131b; box-shadow: 0 0 0 3px rgba(88, 225, 255, 0.1); }
+    select.input {
+      appearance: none; -webkit-appearance: none; padding-right: 30px; cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2394a3b8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 9px center; background-size: 14px 14px;
+    }
+    .input.small { width: auto; height: 31px; min-width: 96px; padding: 0 28px 0 8px; border-radius: 8px; font-size: 11.5px; background-position: right 8px center; }
+    input[type="number"].input { appearance: textfield; -moz-appearance: textfield; }
+    input[type="number"].input::-webkit-outer-spin-button, input[type="number"].input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .msg { margin: 0; color: var(--faint); font-size: 10.5px; font-weight: 500; line-height: 1.45; }
+    .msg.error { color: #fda4af; }
+    .msg.warning { color: var(--warning); }
+    .device-meta { display: flex; flex-direction: column; gap: 5px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.023); color: var(--muted); font-size: 10.5px; line-height: 1.45; }
+    .device-meta div { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .device-meta span { flex: none; padding-top: 1px; color: #6e8094; font-size: 9px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+    .device-meta b { color: var(--muted); font-weight: 400; text-align: right; overflow-wrap: anywhere; }
+    .inspector-actions { display: flex; flex-direction: column; gap: 7px; margin-top: 14px; padding: 14px 18px 18px; border-top: 1px solid var(--line); }
+    .inspector-actions .btn { width: 100%; }
+
+    /* workspace tab */
+    .ws-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 12px 12px 8px; overflow-y: auto; overflow-x: hidden; }
+    .ws-row {
+      display: flex; flex-direction: column; align-items: stretch; gap: 7px; min-width: 0; min-height: 0; padding: 8px 8px 10px;
+      border: 1px solid transparent; border-radius: 12px; transition: border-color 0.12s, background 0.12s;
+    }
+    .ws-row.is-drop-target { border-color: rgba(88, 225, 255, 0.45); background: rgba(88, 225, 255, 0.06); }
+    .ws-monitor { display: flex; align-items: center; gap: 8px; width: 100%; flex: none; padding: 4px 5px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
+    .ws-monitor:hover { background: rgba(88, 225, 255, 0.07); }
+    .dot { width: 8px; height: 8px; flex: none; border-radius: 3px; }
+    .ws-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ws-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+    .ws-chip {
+      display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 32px; height: 28px; padding: 0 8px;
+      border: 1px solid color-mix(in srgb, var(--c) 42%, transparent); border-radius: 8px;
+      background: color-mix(in srgb, var(--c) 14%, transparent); color: #e2e8f0;
+      font: 650 12px/1 var(--mono); cursor: grab !important; user-select: none; touch-action: none;
+      transition: transform 0.12s, box-shadow 0.12s, background 0.12s;
+    }
+    .ws-chip:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--c) 22%, transparent); }
+    .ws-chip:active { cursor: grabbing; }
+    .ws-chip.is-default { border-color: transparent; background: var(--c); color: #061713; }
+    .ws-chip.is-selected { box-shadow: 0 0 0 2px var(--panel-solid), 0 0 0 4px var(--c); }
+    .ws-chip.is-dragging { opacity: 0.45; cursor: grabbing !important; }
+    .ws-star { font-size: 9px; line-height: 1; transform: translateY(-0.5px); }
+    .ws-empty { color: var(--faint); font-size: 11px; font-style: italic; }
+    .ws-add {
+      flex: none; width: 30px; height: 28px; border: 1px dashed rgba(88, 225, 255, 0.22); border-radius: 8px;
+      background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer;
+    }
+    .ws-add:hover { color: var(--primary-strong); border-color: rgba(88, 225, 255, 0.48); background: rgba(88, 225, 255, 0.07); }
+    .ws-actions { flex: none; padding: 10px 16px 14px; border-top: 1px solid var(--line); background: rgba(9, 11, 12, 0.34); }
+    .ws-action-inner { display: flex; flex-direction: column; align-items: stretch; gap: 9px; width: 100%; }
+    .ws-action-title { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); font-size: 11.5px; }
+    .ws-action-title strong { color: var(--text); font-family: var(--mono); font-weight: 650; }
+    .ws-action-title b { color: var(--text); font-weight: 600; }
+    .ws-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+    .inline-label { display: inline-flex; align-items: center; gap: 6px; color: var(--faint); font-size: 10.5px; white-space: nowrap; }
+
+    /* modal */
+    .modal { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; background: rgba(3, 6, 9, 0.74); backdrop-filter: blur(8px); }
+    .modal-panel {
+      display: flex; flex-direction: column; width: min(880px, 100%); max-height: min(780px, 88vh); overflow: hidden;
+      border: 1px solid var(--line-strong); border-radius: 20px;
+      background:
+        radial-gradient(120% 110% at 100% 0, rgba(21, 37, 84, 0.7), transparent 56%),
+        #0c131b;
+      box-shadow: 0 32px 110px rgba(0, 0, 0, 0.6);
+    }
+    .modal-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 20px 14px; border-bottom: 1px solid var(--line); }
+    .modal-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    .modal-close { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: rgba(255, 255, 255, 0.025); color: var(--muted); line-height: 1; cursor: pointer; }
+    .modal-close svg { display: block; width: 14px; height: 14px; }
+    .modal-close:hover { background: rgba(88, 225, 255, 0.1); color: var(--text); border-color: var(--line-strong); }
+    .modal-body { display: flex; flex-direction: column; flex: 1; gap: 12px; min-height: 0; padding: 15px 20px; overflow: auto; }
+    .issue-box { padding: 10px 12px; border: 1px solid; border-radius: 10px; font-size: 11px; line-height: 1.5; }
+    .issue-box.error { border-color: rgba(251, 113, 133, 0.32); background: rgba(251, 113, 133, 0.07); color: #fecdd3; }
+    .issue-box.warning { border-color: rgba(251, 191, 36, 0.3); background: rgba(251, 191, 36, 0.06); color: #fde68a; }
+    .issue-box h4 { margin: 0; font-size: 9.5px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; }
+    .issue-box ul { margin: 5px 0 0; padding-left: 17px; }
+    .modal-code {
+      flex: 1; min-height: 180px; margin: 0; padding: 15px 16px; overflow: auto;
+      border: 1px solid rgba(143, 209, 255, 0.14); border-radius: 10px; background: rgba(143, 209, 255, 0.08);
+      color: #e2e8f0; font: 11.5px/1.62 var(--mono); white-space: pre; tab-size: 2;
+    }
+    .modal-foot { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; padding: 13px 20px 17px; border-top: 1px solid var(--line); }
+    .foot-note { color: var(--faint); font-size: 10.5px; line-height: 1.45; }
+    .foot-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+    .modal-panel.confirm-panel {
+      width: min(360px, 100%); border-color: var(--line); border-radius: 8px;
+      background: #0c131b; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+    }
+    .confirm-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--line); }
+    .confirm-titlebar h2 { margin: 0; font-size: 13.5px; font-weight: 650; line-height: 1.25; }
+    .confirm-titlebar .modal-close { width: 28px; height: 28px; border-color: transparent; border-radius: 4px; background: transparent; }
+    .confirm-titlebar .modal-close:hover { border-color: rgba(251, 113, 133, 0.35); background: rgba(251, 113, 133, 0.16); }
+    .confirm-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 14px; }
+    .confirm-actions .btn { height: 28px; padding: 0 14px; border-radius: 5px; font-size: 11.5px; }
+
+    /* import dialog */
+    .import-help { margin: 0; color: var(--text); font-size: 12px; line-height: 1.55; }
+    .import-help code { color: var(--primary); font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+    .import-tabs { align-self: flex-start; width: fit-content; max-width: 100%; margin: 0; }
+    .import-tabs .tab { flex: 0 0 auto; padding: 0 16px; }
+    .import-tab-panel { display: flex; flex-direction: column; gap: 18px; min-height: 0; }
+    .import-step { display: flex; flex-direction: column; gap: 10px; }
+    .code-block { position: relative; }
+    .code-block pre {
+      margin: 0; padding: 11px 48px 11px 15px; overflow-x: auto; border: 1px solid rgba(143, 209, 255, 0.14);
+      border-radius: 10px; background: rgba(143, 209, 255, 0.08); color: #e2e8f0;
+      font: 11.5px/1.62 var(--mono); white-space: pre; tab-size: 2;
+    }
+    .code-copy {
+      position: absolute; top: 50%; right: 10px; transform: translateY(-50%); display: grid; place-items: center; width: 30px; height: 30px;
+      border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 7px; background: rgba(88, 225, 255, 0.1);
+      color: #a1a1aa; cursor: pointer; opacity: 0; transition: opacity 0.15s, color 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .code-block:hover .code-copy, .code-block:focus-within .code-copy, .code-copy:focus-visible { opacity: 1; }
+    .code-copy:hover { color: #f4f4f5; border-color: rgba(255, 255, 255, 0.22); background: rgba(88, 225, 255, 0.16); }
+    .code-copy svg { width: 15px; height: 15px; }
+    .import-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+    .manual-paste { display: flex; flex-direction: column; gap: 9px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.025); }
+    .manual-paste-input { min-height: 125px; height: auto; padding: 10px 11px; resize: vertical; color: #e2e8f0; font: 11.5px/1.5 var(--mono); }
+    .manual-paste-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+    /* toast + boot fallback */
+    .toast {
+      position: fixed; left: 50%; bottom: 22px; z-index: 100; max-width: min(560px, calc(100vw - 32px));
+      padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: 12px;
+      background: rgba(12, 19, 27, 0.97); color: var(--text); font-size: 12px; line-height: 1.5;
+      box-shadow: 0 18px 55px rgba(0, 0, 0, 0.5); transform: translateX(-50%); pointer-events: none; backdrop-filter: blur(12px);
+    }
+    .toast.success { border-color: rgba(88, 225, 255, 0.34); }
+    .toast.error { border-color: rgba(251, 113, 133, 0.42); color: #fecdd3; }
+    .boot-error {
+      position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px;
+      background: var(--bg); color: #fecdd3; font-size: 13px; text-align: center;
+    }
+
+    @media (hover: none) {
+      .code-copy { opacity: 0.82; }
+    }
+    @media (max-width: 1240px) {
+      .layout { grid-template-columns: minmax(0, 1fr) 360px; }
+    }
+    @media (max-width: 1040px) {
+      body { height: auto; min-height: 100vh; overflow: auto; }
+      .app { height: auto; min-height: 100vh; }
+      .layout { display: flex; flex-direction: column; padding: 14px 16px 16px; }
+      .stage-card { flex: none; height: min(58vh, 520px); min-height: 360px; }
+      .sidebar { flex: none; }
+      .sidebar-body { overflow: visible; }
+      .monitor-pane, .workspace-pane { height: auto; }
+      .workspace-pane .ws-rows { max-height: 360px; }
+    }
+    @media (max-width: 640px) {
+      .layout { gap: 12px; padding: 12px 10px 14px; }
+      .card-head { flex-wrap: wrap; padding: 12px 14px 9px; }
+      .card-tools { width: 100%; justify-content: flex-start; }
+      .stage { margin: 0 8px 8px; }
+      .stage-empty { padding: 20px; }
+      .tabs { margin-left: 8px; margin-right: 8px; }
+      .ws-row { padding-left: 4px; padding-right: 4px; }
+      .ws-actions { padding-left: 14px; padding-right: 14px; }
+      .inspector-head { padding-left: 16px; padding-right: 16px; }
+      .form-section { padding-left: 16px; padding-right: 16px; }
+      .inspector-actions { padding-left: 16px; padding-right: 16px; }
+      .modal { padding: 10px; }
+      .modal-panel { max-height: 94vh; border-radius: 14px; }
+      .modal-head, .modal-body, .modal-foot { padding-left: 15px; padding-right: 15px; }
+      .code-copy { opacity: 0.82; }
+    }
+</style>
+</head>
+<body x-data="hyprApp()" @keydown.window="onGlobalKey($event)">
+  <div class="app" x-cloak>
+    <main class="layout">
+      <section class="card stage-card" aria-label="Monitor layout">
+        <div class="card-head">
+          <button type="button" class="btn import-button" @click="openImport()">
+            <svg class="import-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+            </svg>
+            Import from current setup
+          </button>
+          <div class="card-tools">
+            <label class="switch" title="Snap monitor edges and centers while dragging">
+              <input type="checkbox" x-model="snap">
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              <span>Snap</span>
+            </label>
+            <span class="divider" aria-hidden="true"></span>
+            <button type="button" class="tool" @click="fitView()">Fit</button>
+            <button type="button" class="tool" @click="addMonitor()">+ Add monitor</button>
+          </div>
+        </div>
+        <div class="stage" x-ref="stage" tabindex="0" role="application"
+             aria-label="Monitor layout. Drag monitors to arrange them. With the canvas focused, arrow keys move the selected monitor by one pixel and Shift plus arrow keys move it by ten pixels."
+             @keydown="onStageKey($event)" @click.self="selectedWorkspaceId = null">
+          <template x-for="m in monitors" :key="m.id">
+            <div class="monitor" :data-id="m.id" :class="cardClass(m)" :style="cardStyle(m)" @pointerdown="selectMonitor(m.id)">
+              <div class="monitor-workspaces" x-show="shownWs(m).length">
+                <template x-for="w in shownWs(m)" :key="w.id">
+                  <span class="mini-ws" :class="{ 'is-default': w.isDefault }" :title="wsLabel(w, m)" x-text="w.id + (w.isDefault ? '★' : '')"></span>
+                </template>
+                <span class="mini-ws more" x-show="moreWs(m)" x-text="'+' + moreWs(m)"></span>
+              </div>
+              <div class="monitor-center">
+                <img class="monitor-icon" :src="iconSrc" :style="monitorIconStyle(m)" alt="" draggable="false">
+                <strong class="monitor-name" x-text="displayName(m)"></strong>
+              </div>
+            </div>
+          </template>
+          <template x-for="g in guides" :key="g.axis">
+            <i class="guide" :class="g.axis" :style="guideStyle(g)"></i>
+          </template>
+          <div class="stage-warning" x-show="overlapPairs.length" x-text="overlapText"></div>
+          <div class="stage-status" x-show="monitors.length" x-text="stageStatus"></div>
+          <div class="stage-empty" x-show="!monitors.length">
+            <span class="empty-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="4.5" width="10.5" height="7.5" rx="1.7" stroke="currentColor" stroke-width="1.7"/>
+                <rect x="10.5" y="10" width="10.5" height="8" rx="1.7" stroke="currentColor" stroke-width="1.7"/>
+              </svg>
+            </span>
+            <h2>No monitors yet</h2>
+            <p>Add a monitor by hand, load the example layout, or import your current setup.</p>
+            <div class="empty-actions">
+              <button type="button" class="btn primary" @click="addMonitor()">Add monitor</button>
+              <button type="button" class="btn" @click="loadExample()">Load example</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="card sidebar" aria-label="Editor sidebar">
+        <div class="tabs" role="tablist" aria-label="Editor panels">
+          <button type="button" id="tab-monitor" class="tab" role="tab"
+                  :class="{ 'is-active': sidebarTab === 'monitor' }" :aria-selected="sidebarTab === 'monitor'"
+                  aria-controls="pane-monitor" @click="sidebarTab = 'monitor'">Monitor</button>
+          <button type="button" id="tab-workspaces" class="tab" role="tab"
+                  :class="{ 'is-active': sidebarTab === 'workspaces' }" :aria-selected="sidebarTab === 'workspaces'"
+                  aria-controls="pane-workspaces" @click="sidebarTab = 'workspaces'">Workspaces</button>
+        </div>
+        <div class="sidebar-body">
+          <template x-if="sidebarTab === 'monitor'">
+            <div class="sidebar-pane monitor-pane" id="pane-monitor" role="tabpanel" aria-labelledby="tab-monitor">
+              <template x-if="sel">
+                <div>
+                  <div class="inspector-head">
+                    <div class="inspector-title">
+                      <span class="big-swatch" :style="'--c:' + color(sel)"></span>
+                      <h2 x-text="displayName(sel)"></h2>
+                    </div>
+                    <div class="inspector-sub" x-text="sel.description || modelName(sel) || 'Manual monitor'"></div>
+                  </div>
+
+                  <section class="form-section">
+                    <label class="field">
+                      <span>Mode</span>
+                      <select class="input" :value="customOpen ? '__custom__' : sel.mode" @change="onModeSelect($event)">
+                        <option value="__custom__">Custom mode…</option>
+                        <template x-for="mode in modesFor(sel)" :key="mode">
+                          <option :value="mode" :selected="!customOpen && mode === sel.mode" x-text="modeLabel(mode)"></option>
+                        </template>
+                      </select>
+                      <input class="input custom-mode" x-show="customOpen" x-ref="modeCustom" :value="customDraft"
+                             @input="applyDraft($event.target.value)" @change="commitDraft($event.target.value)"
+                             placeholder="2560x1440@165" autocomplete="off" spellcheck="false">
+                      <p class="msg error" x-show="modeError()" x-text="modeError()"></p>
+                    </label>
+
+                    <div class="field-grid">
+                      <label class="field">
+                        <span>Scale</span>
+                        <input class="input" type="number" min="0.1" step="0.05" inputmode="decimal" x-model.number="sel.scale" @change="normalizeScale(sel)">
+                      </label>
+                      <label class="field">
+                        <span>Rotation</span>
+                        <select class="input" :value="sel.transform" @change="sel.transform = Number($event.target.value); fitView()">
+                          <template x-for="t in transforms" :key="t.value">
+                            <option :value="t.value" :selected="t.value === sel.transform" x-text="t.label"></option>
+                          </template>
+                        </select>
+                      </label>
+                    </div>
+                    <p class="msg error" x-show="scaleError(sel)" x-text="scaleError(sel)"></p>
+                    <p class="msg warning" x-show="!scaleError(sel) && scaleFraction(sel)" x-text="scaleFraction(sel)"></p>
+
+                    <div class="field-grid">
+                      <label class="field">
+                        <span>Position X</span>
+                        <input class="input" type="number" step="1" inputmode="numeric" x-model.number="sel.x" @change="normalizePosition(sel)">
+                      </label>
+                      <label class="field">
+                        <span>Position Y</span>
+                        <input class="input" type="number" step="1" inputmode="numeric" x-model.number="sel.y" @change="normalizePosition(sel)">
+                      </label>
+                    </div>
+                    <p class="msg error" x-show="positionError(sel)" x-text="positionError(sel)"></p>
+                    <p class="msg warning" x-show="!positionError(sel) && overlapTextFor(sel)" x-text="overlapTextFor(sel)"></p>
+                  </section>
+
+                  <section class="form-section">
+                    <label class="field">
+                      <span>Connector name</span>
+                      <input class="input" type="text" x-model="sel.output" autocomplete="off" spellcheck="false" @change="sel.output = sel.output.trim()">
+                      <p class="msg error" x-show="outputError(sel)" x-text="outputError(sel)"></p>
+                    </label>
+                    <div class="device-meta" x-show="sel.description || modelName(sel) || panelLabel(sel)">
+                      <div x-show="sel.description"><span>Reported as</span><b x-text="sel.description"></b></div>
+                      <div x-show="modelName(sel)"><span>Model</span><b x-text="modelName(sel)"></b></div>
+                      <div x-show="panelLabel(sel)"><span>Panel</span><b x-text="panelLabel(sel)"></b></div>
+                    </div>
+                  </section>
+
+                  <section class="form-section">
+                    <div class="field-grid">
+                      <label class="field">
+                        <span>Color depth</span>
+                        <select class="input" :value="sel.bitdepth" @change="sel.bitdepth = Number($event.target.value)">
+                          <option value="8">8-bit</option>
+                          <option value="10">10-bit</option>
+                        </select>
+                      </label>
+                      <label class="field">
+                        <span>Color preset</span>
+                        <select class="input" :value="sel.cm" @change="sel.cm = $event.target.value">
+                          <template x-for="c in cmChoices(sel)" :key="c.value">
+                            <option :value="c.value" :selected="c.value === sel.cm" x-text="c.label"></option>
+                          </template>
+                        </select>
+                      </label>
+                    </div>
+                    <label class="field">
+                      <span>Variable refresh rate</span>
+                      <select class="input" :value="sel.vrr" @change="sel.vrr = $event.target.value">
+                        <template x-for="v in vrrOptions" :key="v.value">
+                          <option :value="v.value" :selected="v.value === sel.vrr" x-text="v.label"></option>
+                        </template>
+                      </select>
+                    </label>
+                  </section>
+
+                  <div class="inspector-actions">
+                    <button type="button" class="btn danger" @click="requestRemoveMonitor()">Remove monitor</button>
+                  </div>
+                </div>
+              </template>
+              <template x-if="!sel">
+                <div class="pane-empty">
+                  <p class="pane-empty-title">No monitor selected</p>
+                  <p>Add a monitor or load the example layout to edit its settings.</p>
+                </div>
+              </template>
+            </div>
+          </template>
+          <template x-if="sidebarTab === 'workspaces'">
+            <div class="sidebar-pane workspace-pane" id="pane-workspaces" role="tabpanel" aria-labelledby="tab-workspaces">
+              <div class="ws-rows" x-show="monitors.length">
+                <template x-for="m in monitors" :key="m.id">
+                  <div class="ws-row" :data-monitor-id="m.id" :class="{ 'is-drop-target': dropTarget === m.id }">
+                    <button type="button" class="ws-monitor" @click="selectMonitor(m.id)" :aria-pressed="m.id === selectedMonitorId">
+                      <i class="dot" :style="'background:' + color(m)" aria-hidden="true"></i>
+                      <span class="ws-name" x-text="displayName(m)"></span>
+                    </button>
+                    <div class="ws-chips">
+                      <template x-for="w in wsFor(m.id)" :key="w.id">
+                        <button type="button" class="ws-chip" :class="{ 'is-default': w.isDefault, 'is-selected': selectedWorkspaceId === w.id }"
+                                :style="'--c:' + color(m)" :data-ws-id="w.id" :aria-label="wsLabel(w, m)" :title="wsLabel(w, m)"
+                                @click="selectedWorkspaceId = w.id">
+                          <span x-text="w.id"></span><span class="ws-star" x-show="w.isDefault" aria-hidden="true">★</span>
+                        </button>
+                      </template>
+                      <span class="ws-empty" x-show="!wsFor(m.id).length">none assigned</span>
+                      <button type="button" class="ws-add" @click="addWorkspace(m.id)" :title="'Add a workspace to ' + displayName(m)" :aria-label="'Add a workspace to ' + displayName(m)">+</button>
+                    </div>
+                  </div>
+                </template>
+              </div>
+              <div class="pane-empty" x-show="!monitors.length">
+                <p class="pane-empty-title">No monitors to plan</p>
+                <p>Add a monitor or import monitors first.</p>
+              </div>
+              <div class="ws-actions" x-show="selWs">
+                <template x-if="selWs">
+                  <div class="ws-action-inner">
+                    <span class="ws-action-title">
+                      <i class="dot" :style="'background:' + colorById(selWs.monitorId)" aria-hidden="true"></i>
+                      <span>Workspace <strong x-text="selWs.id"></strong> on <b x-text="monitorName(selWs.monitorId)"></b></span>
+                    </span>
+                    <div class="ws-controls">
+                      <label class="inline-label">Move to
+                        <select class="input small" :value="selWs.monitorId" @change="moveWorkspace(selWs.id, $event.target.value)" :aria-label="'Move workspace ' + selWs.id + ' to another monitor'">
+                          <template x-for="m in monitors" :key="m.id">
+                            <option :value="m.id" :selected="m.id === selWs.monitorId" x-text="displayName(m)"></option>
+                          </template>
+                        </select>
+                      </label>
+                      <button type="button" class="btn small subtle" :disabled="selWs.isDefault" @click="makeDefault(selWs.id)"
+                              x-text="selWs.isDefault ? '★ Default' : 'Make default'"></button>
+                      <button type="button" class="btn small danger" @click="removeWorkspace(selWs.id)">Remove</button>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+        <footer class="sidebar-footer">
+          <button type="button" class="btn" @click="openPreview()">Preview Lua</button>
+          <button type="button" class="btn primary" @click="attemptSave()" :disabled="!monitors.length" title="Save monitors.lua (Ctrl/Cmd + S)">Save Lua as…</button>
+        </footer>
+      </aside>
+    </main>
+
+    <div class="modal" x-show="previewOpen" @click.self="previewOpen = false">
+      <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+        <div class="modal-head">
+          <div>
+            <h2 id="preview-title">Generated Lua</h2>
+          </div>
+          <button type="button" class="modal-close" @click="previewOpen = false" aria-label="Close preview">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <template x-if="preview.errors.length">
+            <div class="issue-box error">
+              <h4>Fix before saving</h4>
+              <ul><template x-for="e in preview.errors" :key="e"><li x-text="e"></li></template></ul>
+            </div>
+          </template>
+          <template x-if="preview.warnings.length">
+            <div class="issue-box warning">
+              <h4>Warnings</h4>
+              <ul><template x-for="w in preview.warnings" :key="w"><li x-text="w"></li></template></ul>
+            </div>
+          </template>
+          <pre class="modal-code" tabindex="0" x-text="preview.code"></pre>
+        </div>
+        <div class="modal-foot">
+          <span class="foot-note" x-show="preview.errors.length">Fix the errors above before this file can be saved.</span>
+          <div class="foot-actions">
+            <button type="button" class="btn small" :disabled="preview.errors.length > 0" @click="copyPreview()">Copy</button>
+            <button type="button" class="btn small primary" :disabled="preview.errors.length > 0" @click="attemptSave()">Save as…</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" x-show="importOpen" @click.self="closeImport()">
+      <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="import-title">
+        <div class="modal-head">
+          <div>
+            <h2 id="import-title">Import from current setup</h2>
+          </div>
+          <button type="button" class="modal-close" @click="closeImport()" aria-label="Close import">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p class="import-help">To import how Hyprland interprets the current monitor/workspace config into this application, run these commands in the terminal and paste their output here. You can also use the <code>hypr-monitor-ui.bash</code> script to do this automatically.</p>
+          <div class="tabs import-tabs" role="tablist" aria-label="Import method">
+            <button type="button" id="import-tab-clipboard" class="tab" role="tab"
+                    :class="{ 'is-active': importTab === 'clipboard' }" :aria-selected="importTab === 'clipboard'"
+                    aria-controls="import-panel-clipboard" @click="importTab = 'clipboard'">Clipboard</button>
+            <button type="button" id="import-tab-file" class="tab" role="tab"
+                    :class="{ 'is-active': importTab === 'file' }" :aria-selected="importTab === 'file'"
+                    aria-controls="import-panel-file" @click="importTab = 'file'">File upload</button>
+          </div>
+          <div id="import-panel-clipboard" class="import-tab-panel" role="tabpanel" aria-labelledby="import-tab-clipboard" x-show="importTab === 'clipboard'">
+            <section class="import-step">
+              <div class="code-block">
+                <pre><code>hyprctl -j monitors | wl-copy</code></pre>
+                <button type="button" class="code-copy" title="Copy code" aria-label="Copy code" @click="copyCommand('hyprctl -j monitors | wl-copy')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>
+                </button>
+              </div>
+            </section>
+            <section class="import-step">
+              <div class="code-block">
+                <pre><code>hyprctl -j workspacerules | wl-copy</code></pre>
+                <button type="button" class="code-copy" title="Copy code" aria-label="Copy code" @click="copyCommand('hyprctl -j workspacerules | wl-copy')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>
+                </button>
+              </div>
+            </section>
+            <div class="import-actions">
+              <button type="button" class="btn small primary" @click="pasteSetup()">Paste output</button>
+            </div>
+            <div class="manual-paste" x-show="manualPasteOpen">
+              <textarea class="input manual-paste-input" x-model="manualPasteText" placeholder="Paste JSON here" spellcheck="false"></textarea>
+              <div class="manual-paste-actions">
+                <button type="button" class="btn small" @click="manualPasteOpen = false; manualPasteText = ''">Cancel</button>
+                <button type="button" class="btn small primary" @click="importManualPaste()">Import pasted JSON</button>
+              </div>
+            </div>
+          </div>
+          <div id="import-panel-file" class="import-tab-panel" role="tabpanel" aria-labelledby="import-tab-file" x-show="importTab === 'file'">
+            <section class="import-step">
+              <div class="code-block">
+                <pre><code>hyprctl -j monitors &gt; /tmp/hypr-monitors.json</code></pre>
+                <button type="button" class="code-copy" title="Copy code" aria-label="Copy code" @click="copyCommand('hyprctl -j monitors > /tmp/hypr-monitors.json')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>
+                </button>
+              </div>
+            </section>
+            <section class="import-step">
+              <div class="code-block">
+                <pre><code>hyprctl -j workspacerules &gt; /tmp/hypr-workspacerules.json</code></pre>
+                <button type="button" class="code-copy" title="Copy code" aria-label="Copy code" @click="copyCommand('hyprctl -j workspacerules > /tmp/hypr-workspacerules.json')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>
+                </button>
+              </div>
+            </section>
+            <div class="import-actions">
+              <button type="button" class="btn small primary" @click="$refs.setupInput.click()">Choose JSON file</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" x-show="confirmRemoveOpen" @click.self="cancelRemoveMonitor()">
+      <div class="modal-panel confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-remove-title">
+        <div class="confirm-titlebar">
+          <h2 id="confirm-remove-title">Remove monitor?</h2>
+          <button type="button" class="modal-close" @click="cancelRemoveMonitor()" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div class="confirm-actions">
+          <button type="button" class="btn small" @click="cancelRemoveMonitor()">Cancel</button>
+          <button type="button" class="btn small danger" @click="confirmRemoveMonitor()">Remove</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" :class="toast ? toast.kind : ''" x-show="toast" role="status" aria-live="polite" x-text="toast ? toast.message : ''"></div>
+  </div>
+
+  <input type="file" x-ref="setupInput" accept=".json,application/json" hidden @change="importSetupFile($event)">
+  <div id="boot-error" class="boot-error" hidden>
+    Alpine.js or interact.js could not be loaded from jsDelivr. Use the offline build (hypr-monitor-ui.bash) or allow network access.
+  </div>
+  <noscript>
+    <div class="boot-error">This tool needs JavaScript to run. Please enable it and reload the page.</div>
+  </noscript>
+
+  <script>
+  (function () {
+    "use strict";
+
+    const SNAP_PX = 9;
+    const PALETTE = ["#58e1ff", "#00a2f8", "#a78bfa", "#fbbf24", "#fb7185", "#22d3ee", "#34d399", "#fb923c"];
+    const TRANSFORMS = [
+      { value: 0, label: "Normal" },
+      { value: 1, label: "90°" },
+      { value: 2, label: "180°" },
+      { value: 3, label: "270°" },
+      { value: 4, label: "Flipped" },
+      { value: 5, label: "Flipped + 90°" },
+      { value: 6, label: "Flipped + 180°" },
+      { value: 7, label: "Flipped + 270°" }
+    ];
+    const COLOR_PRESETS = [
+      { value: "srgb", label: "sRGB" },
+      { value: "auto", label: "Auto" },
+      { value: "dcip3", label: "DCI-P3" },
+      { value: "dp3", label: "Display P3" },
+      { value: "adobe", label: "Adobe RGB" },
+      { value: "wide", label: "Wide gamut (BT.2020)" },
+      { value: "edid", label: "EDID primaries" },
+      { value: "hdr", label: "HDR (BT.2020 + PQ)" },
+      { value: "hdredid", label: "HDR (EDID primaries)" }
+    ];
+    const VRR_OPTIONS = [
+      { value: "", label: "Global default" },
+      { value: "0", label: "Off" },
+      { value: "1", label: "On" },
+      { value: "2", label: "Fullscreen only" },
+      { value: "3", label: "Fullscreen games + video" }
+    ];
+    const FALLBACK_MODES = ["3840x2160@60.0", "2560x1440@60.0", "1920x1080@60.0", "1920x1080@59.94", "1280x720@60.0"];
+    // Monitor icon embedded from Font Awesome Solid (Dave Gandy, CC BY 4.0).
+    const MONITOR_ICON = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDY0MCA2NDAiPjwhLS0gSWNvbiBmcm9tIEZvbnQgQXdlc29tZSBTb2xpZCBieSBEYXZlIEdhbmR5IC0gaHR0cHM6Ly9jcmVhdGl2ZWNvbW1vbnMub3JnL2xpY2Vuc2VzL2J5LzQuMC8gLS0+PHBhdGggZmlsbD0iY3VycmVudENvbG9yIiBkPSJNMTI4IDk2Yy0zNS4zIDAtNjQgMjguNy02NCA2NHYyNTZjMCAzNS4zIDI4LjcgNjQgNjQgNjRoMTQ0bC0xNiA0OGgtNzJjLTEzLjMgMC0yNCAxMC43LTI0IDI0czEwLjcgMjQgMjQgMjRoMjcyYzEzLjMgMCAyNC0xMC43IDI0LTI0cy0xMC43LTI0LTI0LTI0aC03MmwtMTYtNDhoMTQ0YzM1LjMgMCA2NC0yOC43IDY0LTY0VjE2MGMwLTM1LjMtMjguNy02NC02NC02NHptMzIgNjRoMzIwYzE3LjcgMCAzMiAxNC4zIDMyIDMydjE2MGMwIDE3LjctMTQuMyAzMi0zMiAzMkgxNjBjLTE3LjcgMC0zMi0xNC4zLTMyLTMyVjE5MmMwLTE3LjcgMTQuMy0zMiAzMi0zMiIvPjwvc3ZnPg==";
+    const DEMO = {
+      monitors: [
+        {
+          name: "DP-1", make: "Example", model: "Studio 32", description: "Example Studio 32",
+          width: 3840, height: 2160, refreshRate: 144, x: 0, y: 0, scale: 1.5, transform: 0,
+          physicalWidth: 710, physicalHeight: 400, colorManagementPreset: "srgb", currentFormat: "XRGB8888",
+          availableModes: ["3840x2160@60.0", "3840x2160@120.0", "3840x2160@144.0", "2560x1440@144.0", "1920x1080@60.0"],
+          focused: true
+        },
+        {
+          name: "HDMI-A-1", make: "Example", model: "Desk 24", description: "Example Desk 24",
+          width: 1920, height: 1080, refreshRate: 75, x: 2560, y: 180, scale: 1, transform: 0,
+          physicalWidth: 530, physicalHeight: 300, colorManagementPreset: "srgb", currentFormat: "XRGB8888",
+          availableModes: ["1920x1080@75.0", "1920x1080@60.0", "1280x720@60.0"]
+        }
+      ]
+    };
+
+    let idSeq = 0;
+    const uid = (prefix) => `${prefix}${++idSeq}`;
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, Number(value) || 0));
+    const num = (value) => {
+      if (value === null || value === undefined || value === "") return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    };
+    const coord = (value) => num(value) ?? 0;
+
+    function fmt(value, decimals = 4) {
+      if (!Number.isFinite(Number(value))) return "0";
+      let text = Number(value).toFixed(decimals);
+      if (text.includes(".")) text = text.replace(/0+$/, "").replace(/\.$/, "");
+      return text === "-0" ? "0" : text;
+    }
+    const fmtScale = (value) => fmt(value, 4);
+    function fmtRefresh(value) {
+      const text = fmt(value, 2);
+      return text.includes(".") ? text : `${text}.0`;
+    }
+    function pad2(value) {
+      return String(value).padStart(2, "0");
+    }
+    function localTimestamp(date = new Date()) {
+      const offset = -date.getTimezoneOffset();
+      const sign = offset >= 0 ? "+" : "-";
+      const absolute = Math.abs(offset);
+      return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} `
+        + `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`
+        + `${sign}${pad2(Math.floor(absolute / 60))}:${pad2(absolute % 60)}`;
+    }
+    function fmtMode(width, height, refresh) {
+      const base = `${Math.round(width)}x${Math.round(height)}`;
+      return refresh === null || refresh === undefined ? base : `${base}@${fmtRefresh(refresh)}`;
+    }
+    function parseMode(text) {
+      if (typeof text !== "string") return null;
+      const match = text.trim().match(/^(\d+)\s*[xX×]\s*(\d+)(?:\s*@\s*(\d+(?:\.\d+)?))?\s*(?:Hz)?$/i);
+      if (!match) return null;
+      const w = Number(match[1]);
+      const h = Number(match[2]);
+      const r = match[3] === undefined ? null : Number(match[3]);
+      if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w <= 0 || h <= 0) return null;
+      if (r !== null && (!Number.isFinite(r) || r <= 0)) return null;
+      return { w, h, r };
+    }
+    function modeLabel(mode) {
+      const parsed = parseMode(mode);
+      if (!parsed) return mode;
+      return `${parsed.w} × ${parsed.h}${parsed.r === null ? "" : ` @ ${fmt(parsed.r, 2)} Hz`}`;
+    }
+    function luaStr(value) {
+      return '"' + String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t") + '"';
+    }
+    function plural(count, word) {
+      return `${count} ${word}${count === 1 ? "" : "s"}`;
+    }
+    function displayName(monitor) {
+      return String(monitor.output || "").trim() || "Unnamed monitor";
+    }
+    function modelName(monitor) {
+      return [monitor.make, monitor.model].filter(Boolean).join(" ") || monitor.description || "";
+    }
+    function panelLabel(monitor) {
+      return monitor.physicalWidth > 0 && monitor.physicalHeight > 0 ? `${monitor.physicalWidth} × ${monitor.physicalHeight} mm` : "";
+    }
+    function color(monitor) {
+      if (!monitor) return "#76889b";
+      const index = Number.isFinite(monitor.colorIndex) ? monitor.colorIndex : 0;
+      return PALETTE[((index % PALETTE.length) + PALETTE.length) % PALETTE.length];
+    }
+    function wsLabel(workspace, monitor) {
+      return `Workspace ${workspace.id}${workspace.isDefault ? " default" : ""} on ${displayName(monitor)}`;
+    }
+    function scaleFraction(monitor) {
+      const scale = num(monitor.scale);
+      if (scale === null || scale <= 0) return "";
+      const width = monitor.width / scale;
+      const height = monitor.height / scale;
+      if (Math.abs(width - Math.round(width)) > 1e-6 || Math.abs(height - Math.round(height)) > 1e-6) {
+        return `Scale ${fmtScale(scale)}× makes logical pixels fractional (${fmt(width, 2)} × ${fmt(height, 2)}); Hyprland wants whole pixels.`;
+      }
+      return "";
+    }
+    function logicalSize(monitor) {
+      const scale = num(monitor.scale) > 0 ? num(monitor.scale) : 1;
+      const width = monitor.width / scale;
+      const height = monitor.height / scale;
+      return monitor.transform % 2 === 1 ? { w: height, h: width } : { w: width, h: height };
+    }
+    function worldRect(monitor) {
+      const size = logicalSize(monitor);
+      return { x: coord(monitor.x), y: coord(monitor.y), w: size.w, h: size.h };
+    }
+    function overlaps(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+    function applyMode(monitor, value) {
+      const parsed = parseMode(String(value));
+      if (!parsed) return false;
+      monitor.width = parsed.w;
+      monitor.height = parsed.h;
+      monitor.refresh = parsed.r;
+      monitor.mode = fmtMode(parsed.w, parsed.h, parsed.r);
+      if (!monitor.availableModes.includes(monitor.mode)) monitor.availableModes.push(monitor.mode);
+      return true;
+    }
+    function resolveSelector(selector, monitors) {
+      const value = String(selector || "").trim();
+      if (!value) return null;
+      const exact = monitors.find((monitor) => monitor.output === value);
+      if (exact) return exact;
+      if (/^desc:/i.test(value)) {
+        const needle = value.slice(5).trim().toLowerCase();
+        if (!needle) return null;
+        return monitors.find((monitor) => monitor.description.toLowerCase().startsWith(needle)) || null;
+      }
+      return null;
+    }
+    function normalizeMonitor(raw, index) {
+      const parsedMode = raw.mode ? parseMode(String(raw.mode)) : null;
+      const width = Math.max(1, Math.round(num(raw.width) ?? parsedMode?.w ?? 1920));
+      const height = Math.max(1, Math.round(num(raw.height) ?? parsedMode?.h ?? 1080));
+      let refresh = num(raw.refreshRate) ?? parsedMode?.r ?? 60;
+      if (!(refresh > 0)) refresh = 60;
+      const mode = fmtMode(width, height, refresh);
+      const scale = num(raw.scale) > 0 ? num(raw.scale) : 1;
+      const transform = clamp(Math.trunc(num(raw.transform) ?? 0), 0, 7);
+      const x = Math.round(num(raw.x) ?? 0);
+      const y = Math.round(num(raw.y) ?? 0);
+      const output = String(raw.name ?? raw.output ?? raw.connector ?? `MONITOR-${index + 1}`).trim() || `MONITOR-${index + 1}`;
+      const cm = (typeof raw.colorManagementPreset === "string" && raw.colorManagementPreset.trim())
+        || (typeof raw.cm === "string" && raw.cm.trim())
+        || "srgb";
+      const hasVrr = typeof raw.vrr === "number" || (typeof raw.vrr === "string" && /^[0-3]$/.test(raw.vrr));
+      const vrr = hasVrr ? String(clamp(Math.trunc(num(raw.vrr) ?? 0), 0, 3)) : "";
+      const bitdepth = (typeof raw.currentFormat === "string" && /21010/.test(raw.currentFormat)) || Number(raw.bitdepth) === 10 ? 10 : 8;
+      const modes = [];
+      if (Array.isArray(raw.availableModes)) {
+        for (const value of raw.availableModes) {
+          if (typeof value !== "string") continue;
+          const parsed = parseMode(value);
+          if (!parsed) continue;
+          const label = fmtMode(parsed.w, parsed.h, parsed.r);
+          if (!modes.includes(label)) modes.push(label);
+        }
+      }
+      if (!modes.includes(mode)) modes.push(mode);
+      return {
+        id: uid("m"),
+        hardwareId: raw.id !== undefined && raw.id !== null && Number.isFinite(Number(raw.id)) ? Number(raw.id) : null,
+        output,
+        make: String(raw.make || "").trim(),
+        model: String(raw.model || "").trim(),
+        description: String(raw.description || "").trim(),
+        physicalWidth: Math.max(0, Math.round(num(raw.physicalWidth) ?? 0)),
+        physicalHeight: Math.max(0, Math.round(num(raw.physicalHeight) ?? 0)),
+        width, height, refresh, mode, scale, transform, x, y, bitdepth, cm, vrr,
+        availableModes: modes,
+        colorIndex: index % PALETTE.length,
+        focused: raw.focused === true
+      };
+    }
+    function seedPlan(monitors) {
+      const ordered = monitors.slice().sort((a, b) => (a.x - b.x) || (a.y - b.y));
+      if (!ordered.length) return [];
+      const base = Math.floor(10 / ordered.length);
+      const extra = 10 % ordered.length;
+      const list = [];
+      let id = 1;
+      ordered.forEach((monitor, index) => {
+        const count = base + (index < extra ? 1 : 0);
+        for (let i = 0; i < count; i += 1) {
+          list.push({ id, monitorId: monitor.id, isDefault: i === 0 });
+          id += 1;
+        }
+      });
+      return list;
+    }
+    function normalizeWorkspaces(list, monitors) {
+      const ids = new Set(monitors.map((monitor) => monitor.id));
+      const unique = new Map();
+      for (const workspace of list) {
+        if (!workspace || !ids.has(workspace.monitorId) || !Number.isSafeInteger(workspace.id) || workspace.id <= 0) continue;
+        if (!unique.has(workspace.id)) unique.set(workspace.id, { id: workspace.id, monitorId: workspace.monitorId, isDefault: workspace.isDefault === true });
+      }
+      const result = [...unique.values()].sort((a, b) => a.id - b.id);
+      const withDefault = new Set();
+      for (const workspace of result) {
+        if (!workspace.isDefault) continue;
+        if (withDefault.has(workspace.monitorId)) workspace.isDefault = false;
+        else withDefault.add(workspace.monitorId);
+      }
+      for (const monitor of monitors) {
+        const owned = result.filter((workspace) => workspace.monitorId === monitor.id);
+        if (owned.length && !withDefault.has(monitor.id)) {
+          owned[0].isDefault = true;
+          withDefault.add(monitor.id);
+        }
+      }
+      return result;
+    }
+    function normalizeMonitors(rawMonitors) {
+      if (!Array.isArray(rawMonitors)) throw new Error("Expected a monitors JSON array.");
+      const monitors = rawMonitors
+        .filter((raw) => raw && typeof raw === "object" && raw.disabled !== true)
+        .map((raw, index) => normalizeMonitor(raw, index));
+      if (!monitors.length) throw new Error("No enabled monitors were found in the state.");
+      monitors.forEach((monitor, index) => { monitor.colorIndex = index % PALETTE.length; });
+      return monitors;
+    }
+    function rulesToWorkspaces(rawRules, monitors) {
+      const byId = new Map();
+      for (const rule of rawRules || []) {
+        if (!rule || rule.enabled === false) continue;
+        const idText = String(rule.workspaceString ?? rule.workspace ?? "").trim();
+        if (!/^\d+$/.test(idText)) continue;
+        const id = Number(idText);
+        if (!Number.isSafeInteger(id) || id <= 0 || typeof rule.monitor !== "string") continue;
+        const target = resolveSelector(rule.monitor, monitors);
+        if (!target) continue;
+        byId.set(id, { id, monitorId: target.id, isDefault: rule.default === true });
+      }
+      return [...byId.values()];
+    }
+    function activeWorkspacesToPlan(rawWorkspaces, monitors) {
+      const byId = new Map();
+      for (const workspace of rawWorkspaces || []) {
+        if (!workspace || typeof workspace !== "object") continue;
+        if (workspace.type && workspace.type !== "normal") continue;
+        const id = Number(workspace.id);
+        if (!Number.isSafeInteger(id) || id <= 0 || byId.has(id)) continue;
+        const hardwareId = Number(workspace.monitorID);
+        const hasHardwareId = workspace.monitorID !== undefined && workspace.monitorID !== null && Number.isFinite(hardwareId);
+        const target = monitors.find((monitor) => monitor.output === workspace.monitor)
+          || (hasHardwareId && monitors.find((monitor) => monitor.hardwareId === hardwareId));
+        if (!target) continue;
+        byId.set(id, { id, monitorId: target.id, isDefault: false });
+      }
+      return [...byId.values()];
+    }
+    function remapWorkspaces(workspaces, previousMonitors, monitors) {
+      const previousById = new Map(previousMonitors.map((monitor) => [monitor.id, monitor]));
+      const nextByOutput = new Map(monitors.map((monitor) => [monitor.output, monitor]));
+      const mapped = [];
+      for (const workspace of workspaces) {
+        const previous = previousById.get(workspace.monitorId);
+        const next = previous && nextByOutput.get(previous.output);
+        if (next) mapped.push({ id: workspace.id, monitorId: next.id, isDefault: workspace.isDefault === true });
+      }
+      return normalizeWorkspaces(mapped, monitors);
+    }
+    function buildModel(input, options = {}) {
+      let rawMonitors;
+      let rawRules = null;
+      let rawWorkspaces = null;
+      if (Array.isArray(input)) {
+        rawMonitors = input;
+      } else if (input && typeof input === "object" && Array.isArray(input.monitors)) {
+        rawMonitors = input.monitors;
+        if (Array.isArray(input.workspaceRules)) rawRules = input.workspaceRules;
+        if (Array.isArray(input.workspaces)) rawWorkspaces = input.workspaces;
+      } else {
+        throw new Error("Expected hyprctl monitors JSON or a combined state file.");
+      }
+      const monitors = normalizeMonitors(rawMonitors);
+      let workspaces = [];
+      if (rawRules) workspaces = rulesToWorkspaces(rawRules, monitors);
+      else if (rawWorkspaces) workspaces = activeWorkspacesToPlan(rawWorkspaces, monitors);
+      else if (options.seedWorkspaces) workspaces = seedPlan(monitors);
+      return { monitors, workspaces: normalizeWorkspaces(workspaces, monitors) };
+    }
+    function detectImportKind(data) {
+      if (Array.isArray(data)) {
+        const hasMonitors = data.some((item) => item && typeof item === "object"
+          && ("width" in item || "height" in item || "availableModes" in item || "refreshRate" in item));
+        if (hasMonitors) return "monitors";
+        const hasWorkspaces = data.some((item) => item && typeof item === "object"
+          && ("monitor" in item || "address" in item || "windows" in item || "type" in item
+            || "workspaceString" in item || "workspaces" in item));
+        if (hasWorkspaces) return "workspaces";
+      } else if (data && typeof data === "object") {
+        if (Array.isArray(data.monitors)) return "monitors";
+        if (Array.isArray(data.workspaces) || Array.isArray(data.workspaceRules)) return "workspaces";
+      }
+      throw new Error("Expected Hyprland monitors or workspaces JSON.");
+    }
+    function decodeBase64(payload) {
+      const normalized = String(payload).replace(/-/g, "+").replace(/_/g, "/").replace(/\s+/g, "");
+      const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+      const binary = atob(padded);
+      const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    }
+    function readHash() {
+      const raw = location.hash.replace(/^#/, "");
+      if (!raw) return null;
+      try {
+        let payload = raw;
+        if (raw.startsWith("state=")) payload = raw.slice(6);
+        else if (raw.startsWith("data=")) payload = raw.slice(5);
+        const text = /^[\[{]/.test(payload.trim()) ? decodeURIComponent(payload) : decodeBase64(payload);
+        const state = JSON.parse(text);
+        return { state };
+      } catch (error) {
+        return { state: null, error: error instanceof Error ? error.message : "invalid state" };
+      }
+    }
+
+    window.hyprApp = function () {
+      return {
+        monitors: [],
+        workspaces: [],
+        selectedMonitorId: null,
+        selectedWorkspaceId: null,
+        sidebarTab: "monitor",
+        snap: true,
+        view: { w: 0, h: 0, scale: 1, ox: 0, oy: 0 },
+        guides: [],
+        draggingId: null,
+        dropTarget: null,
+        customOpen: false,
+        customDraft: "",
+        previewOpen: false,
+        importOpen: false,
+        importTab: "clipboard",
+        manualPasteOpen: false,
+        manualPasteText: "",
+        confirmRemoveOpen: false,
+        preview: { code: "", errors: [], warnings: [] },
+        toast: null,
+        toastTimer: 0,
+        _drag: null,
+        _wsDrag: null,
+        iconSrc: MONITOR_ICON,
+        transforms: TRANSFORMS,
+        vrrOptions: VRR_OPTIONS,
+
+        // Helpers used directly from Alpine templates.
+        displayName,
+        modeLabel,
+        modelName,
+        panelLabel,
+        plural,
+        color,
+        wsLabel,
+        scaleFraction,
+
+        get sel() {
+          return this.monitors.find((monitor) => monitor.id === this.selectedMonitorId) || this.monitors[0] || null;
+        },
+        get selWs() {
+          return this.workspaces.find((workspace) => workspace.id === this.selectedWorkspaceId) || null;
+        },
+        get overlapPairs() {
+          const pairs = [];
+          for (let i = 0; i < this.monitors.length; i += 1) {
+            for (let j = i + 1; j < this.monitors.length; j += 1) {
+              if (overlaps(worldRect(this.monitors[i]), worldRect(this.monitors[j]))) pairs.push([this.monitors[i], this.monitors[j]]);
+            }
+          }
+          return pairs;
+        },
+        get overlapText() {
+          return `Overlap: ${this.overlapPairs.map(([a, b]) => `${displayName(a)} ↔ ${displayName(b)}`).join(", ")}`;
+        },
+        get stageStatus() {
+          if (!this.monitors.length) return "No monitors";
+          if (this.draggingId) {
+            const moving = this.monitor(this.draggingId);
+            if (moving) return `${displayName(moving)}, x ${coord(moving.x)}, y ${coord(moving.y)}, release to place`;
+          }
+          const selected = this.sel;
+          if (!selected) return "Select a monitor";
+          const size = logicalSize(selected);
+          return `${displayName(selected)}, ${fmt(size.w, 2)} × ${fmt(size.h, 2)} logical px, scale ${fmtScale(selected.scale)}×`;
+        },
+        get issues() {
+          const errors = [];
+          const warnings = [];
+          const counts = new Map();
+          if (!this.monitors.length) errors.push("Add at least one monitor.");
+          for (const monitor of this.monitors) {
+            const name = String(monitor.output || "").trim();
+            if (!name) errors.push(`${displayName(monitor)} has no connector name.`);
+            else counts.set(name, (counts.get(name) || 0) + 1);
+            if (this.scaleError(monitor)) errors.push(`${displayName(monitor)}: ${this.scaleError(monitor)}`);
+            if (this.positionError(monitor)) errors.push(`${displayName(monitor)}: ${this.positionError(monitor)}`);
+            const fraction = scaleFraction(monitor);
+            if (fraction) warnings.push(`${displayName(monitor)}: ${fraction}`);
+          }
+          for (const [name, count] of counts) {
+            if (count > 1) errors.push(`Connector name "${name}" is used by ${count} monitors.`);
+          }
+          if (this.modeError()) errors.push(this.modeError());
+          for (const [a, b] of this.overlapPairs) warnings.push(`${displayName(a)} overlaps ${displayName(b)}.`);
+          if (this.workspaces.some((workspace) => !this.monitors.some((monitor) => monitor.id === workspace.monitorId))) {
+            errors.push("A workspace is assigned to a missing monitor.");
+          }
+          return { errors: [...new Set(errors)], warnings: [...new Set(warnings)] };
+        },
+        init() {
+          this.loadInitial();
+          this.setupInteractions();
+          this.fitView();
+          this.$nextTick(() => {
+            this.fitView();
+            const stage = this.$refs.stage;
+            if (!stage) return;
+            if (typeof ResizeObserver !== "undefined") {
+              const observer = new ResizeObserver(() => {
+                if (!this.draggingId) this.fitView();
+              });
+              observer.observe(stage);
+            } else {
+              window.addEventListener("resize", () => {
+                if (!this.draggingId) this.fitView();
+              });
+            }
+          });
+        },
+        loadInitial() {
+          const fromHash = readHash();
+          if (fromHash && fromHash.state) {
+            try {
+              this.setModel(buildModel(fromHash.state));
+              return;
+            } catch (error) {
+              this.setModel({ monitors: [], workspaces: [] });
+              this.showToast(`Could not load URL state: ${error instanceof Error ? error.message : "invalid state"}`, "error");
+              return;
+            }
+          }
+          this.setModel({ monitors: [], workspaces: [] });
+          if (fromHash && fromHash.error) this.showToast(`Could not read URL state: ${fromHash.error}`, "error");
+        },
+        setModel(model) {
+          this.monitors = model.monitors;
+          this.workspaces = model.workspaces;
+          const selected = this.monitors.find((monitor) => monitor.focused) || this.monitors[0];
+          this.selectedMonitorId = selected ? selected.id : null;
+          this.selectedWorkspaceId = null;
+          this.customOpen = false;
+          this.customDraft = "";
+          this.previewOpen = false;
+          this.confirmRemoveOpen = false;
+          this.guides = [];
+          this.draggingId = null;
+          this.dropTarget = null;
+          this._drag = null;
+          this._wsDrag = null;
+        },
+
+        monitor(id) {
+          return this.monitors.find((monitor) => monitor.id === id) || null;
+        },
+        monitorName(id) {
+          const monitor = this.monitor(id);
+          return monitor ? displayName(monitor) : "";
+        },
+        colorById(id) {
+          return color(this.monitor(id));
+        },
+        wsFor(monitorId) {
+          return this.workspaces.filter((workspace) => workspace.monitorId === monitorId).sort((a, b) => a.id - b.id);
+        },
+        ensureDefault(monitorId) {
+          const owned = this.wsFor(monitorId);
+          const defaults = owned.filter((workspace) => workspace.isDefault);
+          if (owned.length && !defaults.length) owned[0].isDefault = true;
+          else defaults.slice(1).forEach((workspace) => { workspace.isDefault = false; });
+        },
+        addWorkspace(monitorId) {
+          const used = new Set(this.workspaces.map((workspace) => workspace.id));
+          let id = 1;
+          while (used.has(id)) id += 1;
+          const owned = this.wsFor(monitorId);
+          this.workspaces.push({ id, monitorId, isDefault: !owned.some((workspace) => workspace.isDefault) });
+          this.selectedWorkspaceId = id;
+        },
+        removeWorkspace(id) {
+          const workspace = this.workspaces.find((item) => item.id === id);
+          if (!workspace) return;
+          const owner = workspace.monitorId;
+          this.workspaces = this.workspaces.filter((item) => item.id !== id);
+          if (this.selectedWorkspaceId === id) this.selectedWorkspaceId = null;
+          this.ensureDefault(owner);
+        },
+        moveWorkspace(id, targetId) {
+          const workspace = this.workspaces.find((item) => item.id === id);
+          if (!workspace || !this.monitor(targetId) || workspace.monitorId === targetId) return false;
+          const oldOwner = workspace.monitorId;
+          workspace.monitorId = targetId;
+          workspace.isDefault = false;
+          this.ensureDefault(oldOwner);
+          this.ensureDefault(targetId);
+          return true;
+        },
+        makeDefault(id) {
+          const workspace = this.workspaces.find((item) => item.id === id);
+          if (!workspace) return;
+          for (const item of this.wsFor(workspace.monitorId)) item.isDefault = item.id === id;
+        },
+
+        selectMonitor(id) {
+          if (this.selectedMonitorId === id) return;
+          this.selectedMonitorId = id;
+          this.customOpen = false;
+          this.customDraft = "";
+        },
+        addMonitor() {
+          const usedNames = new Set(this.monitors.map((monitor) => monitor.output));
+          let n = 1;
+          while (usedNames.has(`DP-${n}`)) n += 1;
+          let colorIndex = 0;
+          while (this.monitors.some((monitor) => monitor.colorIndex === colorIndex)) colorIndex += 1;
+          let right = 0;
+          for (const monitor of this.monitors) right = Math.max(right, coord(monitor.x) + logicalSize(monitor).w);
+          const monitor = normalizeMonitor({
+            name: `DP-${n}`, width: 1920, height: 1080, refreshRate: 60, x: Math.round(right), y: 0,
+            scale: 1, transform: 0, colorManagementPreset: "srgb", currentFormat: "XRGB8888",
+            availableModes: FALLBACK_MODES.slice()
+          }, this.monitors.length);
+          monitor.colorIndex = colorIndex % PALETTE.length;
+          this.monitors.push(monitor);
+          this.selectedMonitorId = monitor.id;
+          this.selectedWorkspaceId = null;
+          this.sidebarTab = "monitor";
+          this.customOpen = false;
+          this.customDraft = "";
+          this.$nextTick(() => this.fitView());
+          this.showToast(`Added ${displayName(monitor)}. Set its connector name and mode.`, "success");
+        },
+        loadExample() {
+          this.setModel(buildModel({ monitors: DEMO.monitors }, { seedWorkspaces: true }));
+          this.sidebarTab = "monitor";
+          this.$nextTick(() => this.fitView());
+        },
+        requestRemoveMonitor() {
+          if (this.sel) this.confirmRemoveOpen = true;
+        },
+        cancelRemoveMonitor() {
+          this.confirmRemoveOpen = false;
+        },
+        confirmRemoveMonitor() {
+          this.confirmRemoveOpen = false;
+          this.removeMonitor();
+        },
+        removeMonitor() {
+          const monitor = this.sel;
+          if (!monitor) return;
+          const rest = this.monitors.filter((item) => item.id !== monitor.id);
+          const owned = this.wsFor(monitor.id);
+          if (!rest.length) {
+            this.monitors = [];
+            this.workspaces = [];
+            this.selectedMonitorId = null;
+            this.selectedWorkspaceId = null;
+            this.customOpen = false;
+            this.customDraft = "";
+            this.$nextTick(() => this.fitView());
+            this.showToast(`Removed ${displayName(monitor)}.`, "success");
+            return;
+          }
+          const target = rest[0];
+          this.monitors = rest;
+          for (const workspace of owned) {
+            workspace.monitorId = target.id;
+            workspace.isDefault = false;
+          }
+          this.ensureDefault(target.id);
+          this.selectedMonitorId = target.id;
+          this.selectedWorkspaceId = null;
+          this.customOpen = false;
+          this.customDraft = "";
+          this.$nextTick(() => this.fitView());
+          this.showToast(
+            owned.length
+              ? `Removed ${displayName(monitor)}. ${plural(owned.length, "workspace")} moved to ${displayName(target)}.`
+              : `Removed ${displayName(monitor)}.`,
+            "success"
+          );
+        },
+
+        fitView() {
+          const stage = this.$refs.stage;
+          if (!stage) return;
+          const width = stage.clientWidth;
+          const height = stage.clientHeight;
+          if (!width || !height) return;
+          if (!this.monitors.length) {
+            this.view = { w: width, h: height, scale: 1, ox: 0, oy: 0 };
+            return;
+          }
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+          for (const monitor of this.monitors) {
+            const rect = worldRect(monitor);
+            minX = Math.min(minX, rect.x);
+            minY = Math.min(minY, rect.y);
+            maxX = Math.max(maxX, rect.x + rect.w);
+            maxY = Math.max(maxY, rect.y + rect.h);
+          }
+          const boundsW = Math.max(1, maxX - minX);
+          const boundsH = Math.max(1, maxY - minY);
+          const pad = clamp(Math.min(width, height) * 0.09, 24, 46);
+          const availableW = Math.max(20, width - pad * 2);
+          const availableH = Math.max(20, height - pad * 2);
+          const scale = Math.max(0.01, Math.min(availableW / boundsW, availableH / boundsH, 1.15));
+          this.view = {
+            w: width, h: height, scale,
+            ox: pad + (availableW - boundsW * scale) / 2 - minX * scale,
+            oy: pad + (availableH - boundsH * scale) / 2 - minY * scale
+          };
+        },
+        cardRect(monitor) {
+          const size = logicalSize(monitor);
+          return {
+            x: this.view.ox + coord(monitor.x) * this.view.scale,
+            y: this.view.oy + coord(monitor.y) * this.view.scale,
+            w: size.w * this.view.scale,
+            h: size.h * this.view.scale
+          };
+        },
+        cardStyle(monitor) {
+          const rect = this.cardRect(monitor);
+          return `--c:${color(monitor)};left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px;`;
+        },
+        monitorIconStyle(monitor) {
+          const transform = clamp(Math.trunc(num(monitor.transform) ?? 0), 0, 7);
+          const rotation = (transform % 4) * 90;
+          const flip = transform >= 4 ? " scaleX(-1)" : "";
+          return `transform:rotate(${rotation}deg)${flip};`;
+        },
+        cardClass(monitor) {
+          const rect = this.cardRect(monitor);
+          return [
+            monitor.id === this.selectedMonitorId && "is-selected",
+            this.isOverlap(monitor.id) && "is-overlap",
+            this.draggingId === monitor.id && "is-dragging",
+            (rect.w < 190 || rect.h < 100) && "is-compact",
+            (rect.w < 150 || rect.h < 58) && "is-tiny"
+          ].filter(Boolean).join(" ");
+        },
+        isOverlap(id) {
+          const monitor = this.monitor(id);
+          if (!monitor) return false;
+          const rect = worldRect(monitor);
+          return this.monitors.some((other) => other.id !== id && overlaps(rect, worldRect(other)));
+        },
+        shownWs(monitor) {
+          const list = this.wsFor(monitor.id);
+          if (!list.length) return [];
+          const limit = Math.max(0, Math.floor((this.cardRect(monitor).w * 0.55) / 24));
+          return list.slice(0, limit);
+        },
+        moreWs(monitor) {
+          return Math.max(0, this.wsFor(monitor.id).length - this.shownWs(monitor).length);
+        },
+        guideStyle(guide) {
+          return guide.axis === "x"
+            ? `left:${this.view.ox + guide.position * this.view.scale}px`
+            : `top:${this.view.oy + guide.position * this.view.scale}px`;
+        },
+
+        scaleError(monitor) {
+          const scale = num(monitor.scale);
+          return scale === null || scale <= 0 ? "Enter a scale greater than 0." : "";
+        },
+        positionError(monitor) {
+          return num(monitor.x) === null || num(monitor.y) === null ? "X and Y must be numbers." : "";
+        },
+        outputError(monitor) {
+          const name = String(monitor.output || "").trim();
+          if (!name) return "Connector name cannot be empty.";
+          return this.monitors.some((other) => other.id !== monitor.id && String(other.output || "").trim() === name)
+            ? `Another monitor already uses "${name}".`
+            : "";
+        },
+        modeError() {
+          return this.customOpen && this.sel && !parseMode(this.customDraft)
+            ? "Use WIDTHxHEIGHT@REFRESH, e.g. 2560x1440@165."
+            : "";
+        },
+        overlapTextFor(monitor) {
+          const rect = worldRect(monitor);
+          const hits = this.monitors.filter((other) => other.id !== monitor.id && overlaps(rect, worldRect(other)));
+          return hits.length ? `Overlaps ${hits.map(displayName).join(", ")}.` : "";
+        },
+        modesFor(monitor) {
+          const list = monitor.availableModes.slice();
+          if (!list.includes(monitor.mode)) list.unshift(monitor.mode);
+          return list.sort((a, b) => {
+            const left = parseMode(a);
+            const right = parseMode(b);
+            const leftPixels = left ? left.w * left.h : -1;
+            const rightPixels = right ? right.w * right.h : -1;
+            if (leftPixels !== rightPixels) return rightPixels - leftPixels;
+            const leftRefresh = left && left.r !== null ? left.r : -1;
+            const rightRefresh = right && right.r !== null ? right.r : -1;
+            if (leftRefresh !== rightRefresh) return rightRefresh - leftRefresh;
+            return String(a).localeCompare(String(b));
+          });
+        },
+        cmChoices(monitor) {
+          const list = COLOR_PRESETS.slice();
+          if (!list.some((item) => item.value === monitor.cm)) list.unshift({ value: monitor.cm, label: monitor.cm });
+          return list;
+        },
+        normalizeScale(monitor) {
+          const scale = num(monitor.scale);
+          if (scale !== null && scale > 0) {
+            monitor.scale = Number(fmtScale(scale));
+            this.fitView();
+          }
+        },
+        normalizePosition(monitor) {
+          for (const key of ["x", "y"]) {
+            if (monitor[key] !== "" && num(monitor[key]) !== null) monitor[key] = Math.round(Number(monitor[key]));
+          }
+          this.fitView();
+        },
+        onModeSelect(event) {
+          const monitor = this.sel;
+          if (!monitor) return;
+          const value = event.target.value;
+          if (value === "__custom__") {
+            this.customOpen = true;
+            this.customDraft = monitor.mode;
+            this.$nextTick(() => {
+              const input = this.$refs.modeCustom;
+              if (input) {
+                input.focus();
+                input.select();
+              }
+            });
+            return;
+          }
+          if (applyMode(monitor, value)) {
+            this.customOpen = false;
+            this.customDraft = "";
+            this.fitView();
+          }
+        },
+        applyDraft(value) {
+          this.customDraft = value;
+          if (this.sel && parseMode(value)) applyMode(this.sel, value);
+        },
+        commitDraft(value) {
+          this.customDraft = value;
+          if (!this.sel || !applyMode(this.sel, value)) return;
+          this.customDraft = this.sel.mode;
+          this.fitView();
+        },
+
+        setupInteractions() {
+          if (!window.interact) return;
+          interact(".monitor").draggable({
+            styleCursor: false,
+            listeners: {
+              start: (event) => this.startDrag(event),
+              move: (event) => this.dragMove(event),
+              end: () => this.endDrag()
+            }
+          });
+          interact(".ws-chip").draggable({
+            styleCursor: false,
+            listeners: {
+              start: () => this.startWsDrag(),
+              move: (event) => this.moveWsDrag(event),
+              end: (event) => this.endWsDrag(event)
+            }
+          }).on("tap", (event) => {
+            this.selectedWorkspaceId = Number(event.target.dataset.wsId);
+          });
+          interact(".ws-row").dropzone({
+            accept: ".ws-chip",
+            overlap: "pointer",
+            ondragenter: (event) => { this.dropTarget = event.target.dataset.monitorId; },
+            ondragleave: (event) => {
+              if (this.dropTarget === event.target.dataset.monitorId) this.dropTarget = null;
+            },
+            ondrop: (event) => {
+              const id = Number(event.relatedTarget.dataset.wsId);
+              this.dropTarget = null;
+              this.selectedWorkspaceId = id;
+              this.moveWorkspace(id, event.target.dataset.monitorId);
+            }
+          });
+        },
+        startDrag(event) {
+          const id = event.target.dataset.id;
+          const monitor = this.monitor(id);
+          if (!monitor) return;
+          this.selectMonitor(monitor.id);
+          this._drag = {
+            id: monitor.id,
+            x: coord(monitor.x),
+            y: coord(monitor.y),
+            dx: 0,
+            dy: 0,
+            scale: this.view.scale || 1
+          };
+          this.draggingId = monitor.id;
+        },
+        dragMove(event) {
+          const active = this._drag;
+          const monitor = active && this.monitor(active.id);
+          if (!active || !monitor) return;
+          // interact.js reports movement since the previous dragmove event, not
+          // since dragstart. Keep the total offset ourselves so the monitor
+          // follows the pointer for the whole drag.
+          active.dx += event.dx;
+          active.dy += event.dy;
+          let x = active.x + active.dx / active.scale;
+          let y = active.y + active.dy / active.scale;
+          if (this.snap) {
+            const snapped = this.snapPosition(monitor, x, y, active.scale);
+            x = snapped.x;
+            y = snapped.y;
+            this.guides = snapped.guides;
+          } else {
+            this.guides = [];
+          }
+          monitor.x = Math.round(x);
+          monitor.y = Math.round(y);
+        },
+        endDrag() {
+          const active = this._drag;
+          this._drag = null;
+          this.draggingId = null;
+          this.guides = [];
+          const monitor = active && this.monitor(active.id);
+          if (!active || !monitor) return;
+          monitor.x = Math.round(coord(monitor.x));
+          monitor.y = Math.round(coord(monitor.y));
+          this.fitView();
+        },
+        snapPosition(monitor, rawX, rawY, scale) {
+          const size = logicalSize(monitor);
+          const threshold = SNAP_PX / (scale || 1);
+          let bestX = null;
+          let bestY = null;
+          const considerX = (value, guide) => {
+            const distance = Math.abs(value - rawX);
+            if (distance <= threshold && (!bestX || distance < bestX.distance - 1e-9)) bestX = { value: Math.round(value), guide, distance };
+          };
+          const considerY = (value, guide) => {
+            const distance = Math.abs(value - rawY);
+            if (distance <= threshold && (!bestY || distance < bestY.distance - 1e-9)) bestY = { value: Math.round(value), guide, distance };
+          };
+          considerX(0, 0);
+          considerY(0, 0);
+          for (const other of this.monitors) {
+            if (other.id === monitor.id) continue;
+            const rect = worldRect(other);
+            considerX(rect.x, rect.x);
+            considerX(rect.x + rect.w - size.w, rect.x + rect.w);
+            considerX(rect.x + rect.w / 2 - size.w / 2, rect.x + rect.w / 2);
+            considerX(rect.x + rect.w, rect.x + rect.w);
+            considerX(rect.x - size.w, rect.x);
+            considerY(rect.y, rect.y);
+            considerY(rect.y + rect.h - size.h, rect.y + rect.h);
+            considerY(rect.y + rect.h / 2 - size.h / 2, rect.y + rect.h / 2);
+            considerY(rect.y + rect.h, rect.y + rect.h);
+            considerY(rect.y - size.h, rect.y);
+          }
+          const guides = [];
+          if (bestX) guides.push({ axis: "x", position: bestX.guide });
+          if (bestY) guides.push({ axis: "y", position: bestY.guide });
+          return {
+            x: bestX ? bestX.value : Math.round(rawX),
+            y: bestY ? bestY.value : Math.round(rawY),
+            guides
+          };
+        },
+        startWsDrag() {
+          this._wsDrag = { x: 0, y: 0 };
+          this.dropTarget = null;
+        },
+        moveWsDrag(event) {
+          const active = this._wsDrag || (this._wsDrag = { x: 0, y: 0 });
+          active.x += event.dx;
+          active.y += event.dy;
+          event.target.style.transform = `translate(${active.x}px, ${active.y}px)`;
+          event.target.classList.add("is-dragging");
+        },
+        endWsDrag(event) {
+          event.target.style.transform = "";
+          event.target.classList.remove("is-dragging");
+          this._wsDrag = null;
+          this.dropTarget = null;
+        },
+
+        generateLua() {
+          const lines = [
+            "-- Hyprland monitor and workspace setup (Hyprland 0.55+ Lua)",
+            '-- Put monitors.lua file beside hyprland.lua. And import it via require("monitors") from hyprland.lua.',
+            "-- Generated by hypr-monitor-ui.",
+            `-- Generated: ${localTimestamp()}`,
+            ""
+          ];
+          for (const monitor of this.monitors) {
+            const output = String(monitor.output || "").trim();
+            lines.push("hl.monitor({");
+            lines.push(`  output = ${luaStr(output)},`);
+            lines.push(`  mode = ${luaStr(monitor.mode)},`);
+            lines.push(`  position = "${Math.round(coord(monitor.x))}x${Math.round(coord(monitor.y))}",`);
+            lines.push(`  scale = ${fmtScale(monitor.scale)},`);
+            if (monitor.transform) lines.push(`  transform = ${monitor.transform},`);
+            if (monitor.vrr !== "" && monitor.vrr !== null && monitor.vrr !== undefined) lines.push(`  vrr = ${Number(monitor.vrr)},`);
+            if (Number(monitor.bitdepth) === 10) lines.push("  bitdepth = 10,");
+            if (monitor.cm && monitor.cm !== "srgb") lines.push(`  cm = ${luaStr(monitor.cm)},`);
+            lines.push("})", "");
+          }
+          const rules = [];
+          for (const monitor of this.monitors) {
+            const output = String(monitor.output || "").trim();
+            const owned = this.wsFor(monitor.id).sort((a, b) => (Number(b.isDefault) - Number(a.isDefault)) || (a.id - b.id));
+            for (const workspace of owned) {
+              rules.push(`hl.workspace_rule({ workspace = ${luaStr(String(workspace.id))}, monitor = ${luaStr(output)}${workspace.isDefault ? ", default = true" : ""} })`);
+            }
+          }
+          if (rules.length) lines.push("-- Workspaces", ...rules);
+          return `${lines.join("\n").replace(/\n+$/, "")}\n`;
+        },
+        openPreview() {
+          const issues = this.issues;
+          this.preview = { code: this.generateLua(), errors: issues.errors, warnings: issues.warnings };
+          this.previewOpen = true;
+        },
+        openImport() {
+          this.importTab = "clipboard";
+          this.importOpen = true;
+          this.manualPasteOpen = false;
+          this.manualPasteText = "";
+        },
+        closeImport() {
+          this.importOpen = false;
+          this.manualPasteOpen = false;
+          this.manualPasteText = "";
+        },
+        async attemptSave() {
+          if (!this.monitors.length) return;
+          if (this.issues.errors.length) {
+            this.openPreview();
+            this.showToast("Fix the highlighted issues before saving.", "error");
+            return;
+          }
+          const text = this.generateLua();
+          if (typeof window.showSaveFilePicker === "function") {
+            try {
+              const handle = await window.showSaveFilePicker({
+                suggestedName: "monitors.lua",
+                types: [{ description: "Hyprland Lua config", accept: { "text/x-lua": [".lua"] } }]
+              });
+              const writable = await handle.createWritable();
+              await writable.write(text);
+              await writable.close();
+              this.showToast(`Saved ${handle.name}.`, "success");
+              return;
+            } catch (error) {
+              if (error && error.name === "AbortError") return;
+              console.warn("Could not open the save dialog; opening the Lua text instead.", error);
+            }
+          }
+          this.openLuaText(text);
+        },
+        openLuaText(text) {
+          const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+          const tab = window.open(url, "_blank");
+          if (!tab) {
+            URL.revokeObjectURL(url);
+            this.showToast("Could not open the Lua text in a new tab. Allow pop-ups and try again.", "error");
+            return;
+          }
+          window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+        },
+        async copyText(text) {
+          let copied = false;
+          try {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          } catch (error) {
+            /* Clipboard API is not always available from file://. */
+          }
+          if (!copied) {
+            const area = document.createElement("textarea");
+            area.value = text;
+            area.setAttribute("readonly", "");
+            area.style.cssText = "position:fixed;opacity:0";
+            document.body.appendChild(area);
+            area.select();
+            try {
+              copied = document.execCommand("copy");
+            } catch (error) {
+              copied = false;
+            }
+            area.remove();
+          }
+          return copied;
+        },
+        async copyPreview() {
+          const copied = await this.copyText(this.preview.code);
+          this.showToast(copied ? "Copied the Lua to the clipboard." : "Could not copy automatically. Select the code and copy it manually.", copied ? "success" : "error");
+        },
+        async copyCommand(command) {
+          const copied = await this.copyText(command);
+          this.showToast(copied ? "Copied the command to the clipboard." : "Could not copy automatically. Select the command and copy it manually.", copied ? "success" : "error");
+        },
+        showToast(message, kind = "") {
+          window.clearTimeout(this.toastTimer);
+          this.toast = { message, kind };
+          this.toastTimer = window.setTimeout(() => { this.toast = null; }, kind === "error" ? 5600 : 3600);
+        },
+        onGlobalKey(event) {
+          if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
+            event.preventDefault();
+            this.attemptSave();
+            return;
+          }
+          if (event.key === "Escape") {
+            if (this.confirmRemoveOpen) {
+              this.confirmRemoveOpen = false;
+              return;
+            }
+            if (this.previewOpen) {
+              this.previewOpen = false;
+              return;
+            }
+            if (this.importOpen) {
+              this.closeImport();
+              return;
+            }
+            const active = document.activeElement;
+            if (active && ["INPUT", "SELECT", "TEXTAREA"].includes(active.tagName)) return;
+            this.selectedWorkspaceId = null;
+          }
+        },
+        onStageKey(event) {
+          const map = { ArrowLeft: ["x", -1], ArrowRight: ["x", 1], ArrowUp: ["y", -1], ArrowDown: ["y", 1] };
+          const move = map[event.key];
+          if (!move || !this.sel) return;
+          event.preventDefault();
+          const step = event.shiftKey ? 10 : 1;
+          this.sel[move[0]] = coord(this.sel[move[0]]) + move[1] * step;
+          this.fitView();
+        },
+        importMonitorsText(text, label = "clipboard") {
+          const data = JSON.parse(text);
+          const suppliedWorkspaces = !Array.isArray(data) && data
+            && (Array.isArray(data.workspaceRules) || Array.isArray(data.workspaces));
+          const model = buildModel(data);
+          if (!suppliedWorkspaces) model.workspaces = remapWorkspaces(this.workspaces, this.monitors, model.monitors);
+          this.setModel(model);
+          this.sidebarTab = "monitor";
+          this.closeImport();
+          this.$nextTick(() => this.fitView());
+          this.showToast(
+            suppliedWorkspaces
+              ? `Imported ${plural(this.monitors.length, "monitor")} and ${plural(this.workspaces.length, "workspace")} from ${label}.`
+              : this.workspaces.length
+                ? `Imported ${plural(this.monitors.length, "monitor")} from ${label}. Workspace plan preserved.`
+                : `Imported ${plural(this.monitors.length, "monitor")} from ${label}. Workspaces can be imported separately.`,
+            "success"
+          );
+        },
+        importWorkspacesText(text, label = "clipboard") {
+          if (!this.monitors.length) throw new Error("Import monitors first, then the workspace JSON.");
+          const data = JSON.parse(text);
+          let planned = [];
+          if (Array.isArray(data)) {
+            const ruleData = data.some((item) => item && typeof item === "object" && ("workspaceString" in item || "default" in item));
+            planned = ruleData
+              ? rulesToWorkspaces(data, this.monitors)
+              : activeWorkspacesToPlan(data, this.monitors);
+          } else if (data && typeof data === "object") {
+            if (Array.isArray(data.workspaceRules)) planned = rulesToWorkspaces(data.workspaceRules, this.monitors);
+            else if (Array.isArray(data.workspaces)) planned = activeWorkspacesToPlan(data.workspaces, this.monitors);
+            else throw new Error("Expected hyprctl workspaces or workspacerules JSON.");
+          } else {
+            throw new Error("Expected a JSON array of workspaces.");
+          }
+          if (!planned.length) throw new Error("No numbered workspaces matched the loaded monitor names.");
+          this.workspaces = normalizeWorkspaces(planned, this.monitors);
+          this.selectedWorkspaceId = null;
+          this.sidebarTab = "workspaces";
+          this.closeImport();
+          this.showToast(`Imported ${plural(this.workspaces.length, "workspace")} from ${label}.`, "success");
+        },
+        importSetupText(text, label = "clipboard") {
+          const data = JSON.parse(text);
+          const kind = detectImportKind(data);
+          if (kind === "monitors") this.importMonitorsText(text, label);
+          else this.importWorkspacesText(text, label);
+        },
+        async importSetupFile(event) {
+          const input = event.target;
+          const file = input.files && input.files[0];
+          if (!file) return;
+          try {
+            this.importSetupText(await file.text(), file.name);
+          } catch (error) {
+            this.showToast(`Could not import: ${error instanceof Error ? error.message : "invalid JSON"}`, "error");
+          } finally {
+            input.value = "";
+          }
+        },
+        async pasteSetup() {
+          let text;
+          try {
+            if (!navigator.clipboard || typeof navigator.clipboard.readText !== "function") {
+              throw new Error("Clipboard API is unavailable.");
+            }
+            text = await navigator.clipboard.readText();
+          } catch (error) {
+            this.manualPasteOpen = true;
+            this.manualPasteText = "";
+            this.showToast("Could not read the clipboard.", "error");
+            return;
+          }
+          this.importClipboardText(text);
+        },
+        importClipboardText(text) {
+          try {
+            this.importSetupText(text, "clipboard");
+          } catch (error) {
+            this.showToast(`Could not import: ${error instanceof Error ? error.message : "invalid JSON"}`, "error");
+          }
+        },
+        importManualPaste() {
+          this.importClipboardText(this.manualPasteText);
+        }
+      };
+    };
+  })();
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/interactjs@1.10.29/dist/interact.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/cdn.min.js"></script>
+  <script>
+  window.addEventListener("load", function () {
+    if (!window.Alpine || !window.interact) {
+      document.getElementById("boot-error").hidden = false;
+    }
+  });
+  </script>
+</body>
+</html>

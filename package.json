@@ -1,0 +1,20 @@
+{
+  "name": "hypr-monitor-ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hyprland monitor and workspace layout editor",
+  "scripts": {
+    "bundle": "node bundle.mjs"
+  },
+  "devDependencies": {
+    "@interactjs/actions": "1.10.29",
+    "@interactjs/auto-start": "1.10.29",
+    "@interactjs/interact": "1.10.29",
+    "@interactjs/pointer-events": "1.10.29",
+    "alpinejs": "3.17.6",
+    "esbuild": "0.27.2",
+    "html-minifier-terser": "7.2.0",
+    "terser": "5.46.0"
+  }
+}

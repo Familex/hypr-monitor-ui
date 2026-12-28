@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Self-contained hypr-monitor-ui launcher.
+
+set -euo pipefail
+umask 077
+
+ui_marker='__HYPR_MONITOR_UI_EMBEDDED_HTML__'
+
+die() {
+  printf 'hypr-monitor-ui: %s\n' "$*" >&2
+  exit 1
+}
+
+self="${BASH_SOURCE[0]:-}"
+if [[ -z "$self" || ! -f "$self" ]]; then
+  die "run this from a downloaded file, not from a pipe."
+fi
+
+for tool in hyprctl awk base64 gzip od tr xdg-open; do
+  command -v "$tool" >/dev/null 2>&1 || die "required command not found: $tool"
+done
+
+monitors="$(hyprctl -j monitors)" || die "hyprctl -j monitors failed; run this inside a Hyprland session."
+[[ "$monitors" == \[* ]] || die "hyprctl -j monitors did not return JSON."
+
+# Older Hyprland versions may not have this query. The UI still works from
+# monitors alone and seeds a workspace plan in that case.
+rules="$(hyprctl -j workspacerules 2>/dev/null || true)"
+[[ "$rules" == \[* ]] || rules='[]'
+
+state="$(printf '{"monitors":%s,"workspaceRules":%s}' "$monitors" "$rules")"
+encoded="$(printf '%s' "$state" | base64 | tr -d '\n' | tr '+/' '-_' | tr -d '=')"
+
+# Pick a persistent-per-run location for the extracted UI. XDG_RUNTIME_DIR is
+# private to the user and is cleaned up at logout; fall back to a private mktemp
+# directory when it is unavailable.
+runtime="${XDG_RUNTIME_DIR:-}"
+if [[ -n "$runtime" && -d "$runtime" && -O "$runtime" && -w "$runtime" ]]; then
+  workdir="$runtime/hypr-monitor-ui"
+  mkdir -p -- "$workdir" || die "could not create $workdir"
+else
+  workdir="$(mktemp -d "${TMPDIR:-/tmp}/hypr-monitor-ui.XXXXXX")" || die "could not create a temporary directory"
+fi
+html="$workdir/index.html"
+
+if ! awk -v start_line=": <<'$ui_marker'" -v end_line="$ui_marker" '
+  $0 == start_line { inside = 1; next }
+  inside && $0 == end_line { done = 1; exit }
+  inside { print }
+  END { if (!done) exit 1 }
+' "$self" | base64 -d | gzip -dc > "$html"; then
+  die "embedded HTML payload is missing or incomplete; download the script again."
+fi
+[[ -s "$html" ]] || die "embedded HTML payload is empty; download the script again."
+
+# Percent-encode the path as bytes so spaces and unicode work with file://.
+file_uri() {
+  local path="$1" hex byte index uri="file://"
+  printf '%s' "$uri"
+  hex="$(printf '%s' "$path" | od -An -v -tx1 | tr -d ' \n')"
+  for ((index = 0; index < ${#hex}; index += 2)); do
+    byte="${hex:index:2}"
+    case "$byte" in
+      2d|2e|2f|5f|7e|3[0-9]|4[1-9a-f]|5[0-9a]|6[1-9a-f]|7[0-9a])
+        printf '%b' "\\x$byte"
+        ;;
+      *)
+        printf '%%%s' "$byte"
+        ;;
+    esac
+  done
+}
+
+url="$(file_uri "$html")#state=${encoded}"
+if ! xdg-open "$url" >/dev/null 2>&1; then
+  die "could not open a browser with xdg-open. The extracted UI is at $html"
+fi
+exit 0
