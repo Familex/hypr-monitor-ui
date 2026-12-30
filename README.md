@@ -12,6 +12,8 @@ Just open file [./hypr-monitor-ui.html](./hypr-monitor-ui.html) in any browser, 
 
 ## CDN-free version
 
+Prebuilt script can be downloaded from releases tab: https://github.com/Familex/hypr-monitor-ui/releases/latest/download/hypr-monitor-ui.bash
+
 Project uses Alpine.js and interact.js. You can build html file with vendored dependencies using this command:
 
 ```bash
