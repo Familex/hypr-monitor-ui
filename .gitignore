@@ -10,6 +10,6 @@
 
 # Bundler for offline-binary
 !/bundle.mjs
-!/release-launcher.bash.in
+!/hypr-monitor-ui.bash.in
 !/package.json
 !/package-lock.json

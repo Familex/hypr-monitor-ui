@@ -22,7 +22,7 @@ import { minify as minifyJs } from "terser";
 const root = path.dirname(fileURLToPath(import.meta.url));
 const sourcePath = path.join(root, "hypr-monitor-ui.html");
 const outputPath = path.join(root, "hypr-monitor-ui.bundled.html");
-const releaseTemplatePath = path.join(root, "release-launcher.bash.in");
+const releaseTemplatePath = path.join(root, "hypr-monitor-ui.bash.in");
 const releasePath = path.join(root, "hypr-monitor-ui.bash");
 const embeddedMarker = "__HYPR_MONITOR_UI_EMBEDDED_HTML__";
 
