@@ -6,6 +6,8 @@
   In-browser Hyprland 0.55+ monitor/workspace redactor
 </p>
 
+![Screenshot](./asset/screenshot.png)
+
 Just open file [./hypr-monitor-ui.html](./hypr-monitor-ui.html) in any browser, optionally import your current setup, edit scene, and save lua config as standalone file.
 
 ## CDN-free version

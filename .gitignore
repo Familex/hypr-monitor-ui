@@ -1,9 +1,11 @@
 # whitelist gitignore
 *
 !/.gitignore
+!/asset/
 
 # Docs
 !/README.md
+!/asset/screenshot.png
 
 # Code
 !/hypr-monitor-ui.html
