@@ -1,22 +1,15 @@
 #!/usr/bin/env node
-/*
- * Build hypr-monitor-ui.bundled.html from the readable CDN-based source.
- *
- * The source HTML keeps its readable app code, CSS and CDN script tags.
- * This script:
- *   - extracts the app script and CSS from hypr-monitor-ui.html,
- *   - bundles Alpine.js and a tree-shaken interact.js feature set with it,
- *   - minifies JS (esbuild + Terser), CSS (esbuild) and HTML,
- *   - inlines everything into one offline HTML file with the JS at the bottom.
- *
- * Run with: npm run bundle
- */
+// Build ./hypr-monitor-ui.bundled.html from the readable source.
+// And build ./hypr-monitor-ui.bash, self-extracting gzip+base64 release
+// launcher that injects current Hyprland state.
+//
+// Run with `npm run bundle`
+
 import { chmod, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import { build, transform } from "esbuild";
-import { minify as minifyHtml } from "html-minifier-terser";
 import { minify as minifyJs } from "terser";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -108,28 +101,17 @@ Alpine.start();
   if (/<\/style/i.test(cssResult.code)) throw new Error("Minified CSS contains a literal closing style tag.");
 
   // Strip all script tags and the CDN-failure element. The single bundled script
-  // is inserted at the very end of <body> after HTML minification.
+  // is inserted at the very end of <body> after HTML compaction.
   let html = source
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>\s*/g, "")
     .replace(/<div id="boot-error"[^>]*>[\s\S]*?<\/div>\s*/, "")
     .replace(/<style>([\s\S]*?)<\/style>/, () => "<style>__HYPR_BUNDLED_CSS__</style>");
 
-  html = await minifyHtml(html, {
-    collapseWhitespace: true,
-    removeComments: true,
-    removeRedundantAttributes: true,
-    useShortDoctype: true,
-    removeAttributeQuotes: true,
-    collapseBooleanAttributes: true,
-    removeEmptyAttributes: true,
-    sortAttributes: true,
-    sortClassName: true,
-    decodeEntities: true,
-    minifyCSS: false,
-    minifyJS: false,
-    caseSensitive: true
-  });
-  if (!html.includes("__HYPR_BUNDLED_CSS__")) throw new Error("CSS placeholder disappeared during HTML minification.");
+  html = html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/>\s+</g, "><")
+    .trim();
+  if (!html.includes("__HYPR_BUNDLED_CSS__")) throw new Error("CSS placeholder disappeared during HTML compaction.");
   html = html.split("__HYPR_BUNDLED_CSS__").join(cssResult.code);
   if (/<script\b/i.test(html)) throw new Error("Script stripping failed.");
 
@@ -162,10 +144,6 @@ ${MIT_TEXT.replace(/^/gm, " * ")}
     params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 }
   }).length;
 
-  // Also emit a self-extracting release launcher. Its payload is the gzip
-  // stream above encoded as base64, so the release script is much smaller than
-  // the already-minified HTML. The shell template reads its own file, extracts
-  // the payload, injects the current Hyprland state and opens it in the browser.
   const launcherTemplate = await readFile(releaseTemplatePath, "utf8");
   if (!launcherTemplate.includes(`ui_marker='${embeddedMarker}'`)) {
     throw new Error("Release launcher template does not define the expected embedded-HTML marker.");

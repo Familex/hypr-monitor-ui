@@ -14,7 +14,6 @@
     "@interactjs/pointer-events": "1.10.29",
     "alpinejs": "3.17.6",
     "esbuild": "0.27.2",
-    "html-minifier-terser": "7.2.0",
-    "terser": "5.46.0"
+    "terser": "5.51.4"
   }
 }
