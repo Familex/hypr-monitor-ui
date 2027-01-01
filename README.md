@@ -3,7 +3,7 @@
 </h1>
 
 <p align='center'>
-  In-browser Hyprland 0.55+ monitor/workspace redactor
+  In-browser Hyprland 0.55+ monitor/workspace WYSIWYG editor
 </p>
 
 ![Screenshot](./asset/screenshot.png)
